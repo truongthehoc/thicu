@@ -9,19 +9,21 @@ import { AdminPortalPage } from './pages/AdminPortalPage';
 
 function AppLayout() {
   const location = useLocation();
-  const isAdminWorkspace =
+  const isAdminRoute =
     location.pathname === '/admin' || location.pathname.startsWith('/admin/');
-  const isAdminLogin = location.pathname === '/admin/login';
 
-  if (isAdminWorkspace && !isAdminLogin) {
+  // Completely standalone Admin routes (/admin and /admin/login) — no public header/footer
+  if (isAdminRoute) {
     return (
       <Routes>
+        <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminPortalPage />} />
-        <Route path="/admin/*" element={<AdminPortalPage />} />
+        <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
       </Routes>
     );
   }
 
+  // Public site only (/ and /zoom)
   return (
     <>
       <Header />
@@ -29,12 +31,11 @@ function AppLayout() {
         <Routes>
           <Route path="/" element={<PublicDashboard />} />
           <Route path="/zoom" element={<PublicZoomPage />} />
-          <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
       <footer className="site-footer">
-        Cổng Tra cứu Kỳ thi &amp; Lịch Zoom — React + Vite + Node.js + MySQL
+        Cổng Tra cứu Kỳ thi &amp; Lịch Zoom
       </footer>
     </>
   );

@@ -1,9 +1,7 @@
 import { NavLink, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import { formatDateVN, getTodayISO, getWeekdayVN } from '../utils/date';
 
 export function Header() {
-  const { isAuthenticated, admin } = useAuth();
   const today = getTodayISO();
 
   return (
@@ -31,27 +29,12 @@ export function Header() {
           <NavLink to="/zoom" className={({ isActive }) => `nav-tab${isActive ? ' is-active' : ''}`}>
             <span>Lịch Zoom</span>
           </NavLink>
-          {isAuthenticated && (
-            <NavLink to="/admin" className={({ isActive }) => `nav-tab${isActive ? ' is-active' : ''}`}>
-              <span>Quản trị</span>
-            </NavLink>
-          )}
         </nav>
 
         <div className="header-right">
           <div className="header-date" aria-label="Ngày hôm nay">
             <span>{`${getWeekdayVN(today)}, ${formatDateVN(today)}`}</span>
           </div>
-
-          {isAuthenticated ? (
-            <Link to="/admin" className="btn btn-soft btn-sm">
-              <span>{admin?.fullName || admin?.username}</span>
-            </Link>
-          ) : (
-            <Link to="/admin/login" className="btn btn-outline btn-sm">
-              <span>Đăng nhập Admin</span>
-            </Link>
-          )}
         </div>
       </div>
     </header>

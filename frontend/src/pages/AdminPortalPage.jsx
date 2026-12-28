@@ -247,7 +247,7 @@ export function AdminPortalPage() {
   const handleLogout = () => {
     logout();
     showToast('Đã đăng xuất', 'success');
-    navigate('/');
+    navigate('/admin/login', { replace: true });
   };
 
   const uploadedQRCount = exams.filter((e) => e.qrMode === 'upload' && e.qrImageUrl).length;
@@ -274,7 +274,7 @@ export function AdminPortalPage() {
       {/* Left Sidebar */}
       <aside className={`admin-sidebar${sidebarOpen ? ' is-open' : ''}`} aria-label="Menu quản trị">
         <div className="admin-sidebar-brand">
-          <Link to="/" className="brand">
+          <Link to="/admin" className="brand">
             <div className="brand-mark" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
@@ -352,7 +352,13 @@ export function AdminPortalPage() {
           <div className="admin-nav-divider" />
           <div className="admin-nav-label">Hệ thống</div>
 
-          <Link to="/" className="admin-nav-item" onClick={() => setSidebarOpen(false)}>
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="admin-nav-item"
+            onClick={() => setSidebarOpen(false)}
+          >
             <span className="admin-nav-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -360,8 +366,8 @@ export function AdminPortalPage() {
                 <line x1="10" y1="14" x2="21" y2="3" />
               </svg>
             </span>
-            <span className="admin-nav-text">Trang tra cứu thí sinh</span>
-          </Link>
+            <span className="admin-nav-text">Mở trang công khai</span>
+          </a>
 
           <button
             type="button"
