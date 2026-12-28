@@ -45,7 +45,7 @@
   --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --container-max: 1240px;
+  --container-max: 100%;
   --header-h: 66px;
   --transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -113,7 +113,7 @@ img {
 .header-inner {
   max-width: var(--container-max);
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 28px;
   min-height: var(--header-h);
   display: flex;
   align-items: center;
@@ -239,9 +239,10 @@ img {
 
 /* Main Container */
 .main-container {
+  width: 100%;
   max-width: var(--container-max);
   margin: 0 auto;
-  padding: 24px 20px 64px;
+  padding: 24px 28px 64px;
 }
 
 .public-dashboard {
@@ -297,7 +298,7 @@ img {
     flex: 1;
     min-height: 0;
     height: auto;
-    padding: 16px 20px 10px;
+    padding: 16px 28px 10px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
