@@ -10,6 +10,7 @@ export function ExamFormModal({
   onClose,
   onSaved,
   onSpecialtyCreated,
+  onOpenBulkImport,
 }) {
   const { showToast } = useToast();
 
@@ -210,9 +211,24 @@ export function ExamFormModal({
     >
       <div className="modal-dialog">
         <div className="modal-header">
-          <h3 className="modal-title" id="exam-modal-title">
-            {exam?.id ? 'Chỉnh sửa link thi' : 'Thêm link thi mới'}
-          </h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h3 className="modal-title" id="exam-modal-title">
+              {exam?.id ? 'Chỉnh sửa link thi' : 'Thêm link thi mới'}
+            </h3>
+            {!exam?.id && onOpenBulkImport && (
+              <button
+                type="button"
+                className="btn btn-soft btn-sm"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={() => {
+                  onClose();
+                  onOpenBulkImport();
+                }}
+              >
+                Import hàng loạt (Template)
+              </button>
+            )}
+          </div>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <line x1="18" y1="6" x2="6" y2="18" />

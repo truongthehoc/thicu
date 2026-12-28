@@ -484,8 +484,8 @@ export function AdminPortalPage() {
                   </div>
                   <div className="toolbar-right">
                     <span className="result-count">{filteredExams.length} link thi</span>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowImport(true)}>
-                      Nhập nhanh
+                    <button type="button" className="btn btn-soft btn-sm" onClick={() => setShowImport(true)}>
+                      Import hàng loạt
                     </button>
                     <button type="button" className="btn btn-outline btn-sm" onClick={handleExportJSON}>
                       Xuất JSON
@@ -870,6 +870,7 @@ export function AdminPortalPage() {
           onSpecialtyCreated={(created) => {
             setSpecialties((prev) => [...prev, created]);
           }}
+          onOpenBulkImport={() => setShowImport(true)}
         />
       )}
 
@@ -897,7 +898,11 @@ export function AdminPortalPage() {
       )}
 
       {showImport && (
-        <ImportModal onClose={() => setShowImport(false)} onImported={loadAll} />
+        <ImportModal
+          specialties={specialties}
+          onClose={() => setShowImport(false)}
+          onImported={loadAll}
+        />
       )}
 
       {showPasswordModal && <PasswordModal onClose={() => setShowPasswordModal(false)} />}

@@ -186,35 +186,73 @@ router.post('/', requireAdmin, upload.single('qrFile'), async (req, res, next) =
   }
 });
 
-// Admin: bulk import specialties
+// Admin: bulk import exam links (auto-links/creates specialties)
 router.post('/bulk', requireAdmin, async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
-    const validRows = [];
+    const prepared = [];
 
     for (const item of rawItems) {
       const name = String(item?.name || '').trim();
+      const code = String(item?.code || '').trim() || null;
       const url = normalizeUrl(item?.url);
       if (!name || !url) continue;
-      validRows.push([
-        String(item?.code || '').trim() || null,
+      prepared.push({
+        code,
         name,
-        String(item?.groupName || '').trim() || null,
+        groupName: String(item?.groupName || '').trim() || null,
         url,
-        String(item?.note || '').trim() || null,
+        note: String(item?.note || '').trim() || null,
+      });
+    }
+
+    if (prepared.length === 0) {
+      return res.status(400).json({ message: 'Không có dòng hợp lệ (cần Tên chuyên khoa và Đường dẫn thi).' });
+    }
+
+    await conn.beginTransaction();
+
+    const validRows = [];
+    for (const item of prepared) {
+      // Match existing specialty by name (case-insensitive) or code, else create in catalog
+      let specId = null;
+      let finalCode = item.code;
+      let finalName = item.name;
+      let finalGroup = item.groupName;
+
+      const [existingSpec] = await conn.query(
+        'SELECT id, code, name, group_name FROM specialties WHERE LOWER(name) = LOWER(?) LIMIT 1',
+        [item.name]
+      );
+
+      if (existingSpec.length > 0) {
+        specId = existingSpec[0].id;
+        finalName = existingSpec[0].name;
+        if (!finalCode && existingSpec[0].code) finalCode = existingSpec[0].code;
+        if (!finalGroup && existingSpec[0].group_name) finalGroup = existingSpec[0].group_name;
+      } else {
+        const [insSpec] = await conn.query(
+          'INSERT INTO specialties (code, name, group_name) VALUES (?, ?, ?)',
+          [finalCode, finalName, finalGroup]
+        );
+        specId = insSpec.insertId;
+      }
+
+      validRows.push([
+        specId,
+        finalCode,
+        finalName,
+        finalGroup,
+        item.url,
+        item.note,
         'auto',
         null,
       ]);
     }
 
-    if (validRows.length === 0) {
-      return res.status(400).json({ message: 'Không có dòng chuyên khoa hợp lệ để nhập.' });
-    }
-
-    await conn.beginTransaction();
     await conn.query(
-      'INSERT INTO exams (code, name, group_name, url, note, qr_mode, qr_image_url) VALUES ?',
+      'INSERT INTO exams (specialty_id, code, name, group_name, url, note, qr_mode, qr_image_url) VALUES ?',
       [validRows]
     );
     await conn.commit();
