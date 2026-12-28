@@ -1,0 +1,304 @@
+import { useEffect, useMemo, useState, useCallback } from 'react';
+import { api } from '../api/client';
+import { copyToClipboard, getTodayISO } from '../utils/date';
+import { ZoomHero } from '../components/ZoomHero';
+import { QRImage } from '../components/QRImage';
+import { QRLightbox } from '../components/QRLightbox';
+import { useToast } from '../components/Toast';
+
+export function PublicDashboard() {
+  const { showToast } = useToast();
+  const [exams, setExams] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [priorityZoom, setPriorityZoom] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [search, setSearch] = useState('');
+  const [selectedGroup, setSelectedGroup] = useState('all');
+  const [layout, setLayout] = useState(() => localStorage.getItem('thicu_layout') || 'grid');
+  const [qrExam, setQrExam] = useState(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const today = getTodayISO();
+      const [examRes, zoomRes] = await Promise.all([api.getExams(), api.getPriorityZoom(today)]);
+      setExams(examRes.items || []);
+      setGroups(examRes.groups || []);
+      setPriorityZoom(zoomRes);
+    } catch (err) {
+      setError(err.message || 'Không thể tải dữ liệu từ máy chủ.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const filteredExams = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return exams.filter((exam) => {
+      if (selectedGroup !== 'all' && exam.groupName !== selectedGroup) return false;
+      if (!q) return true;
+      return (
+        exam.name.toLowerCase().includes(q) ||
+        exam.code.toLowerCase().includes(q) ||
+        exam.groupName.toLowerCase().includes(q) ||
+        exam.url.toLowerCase().includes(q) ||
+        exam.note.toLowerCase().includes(q)
+      );
+    });
+  }, [exams, search, selectedGroup]);
+
+  const changeLayout = (next) => {
+    setLayout(next);
+    localStorage.setItem('thicu_layout', next);
+  };
+
+  const handleCopyUrl = async (url) => {
+    await copyToClipboard(url);
+    showToast('Đã sao chép đường dẫn thi', 'success');
+  };
+
+  return (
+    <section aria-labelledby="dashboard-heading">
+      <ZoomHero priorityData={priorityZoom} />
+
+      <div className="section-header">
+        <div>
+          <h1 className="page-title" id="dashboard-heading">
+            Danh sách chuyên khoa thi
+          </h1>
+          <p className="page-desc">
+            Nhấn vào đường dẫn để mở link thi, hoặc nhấn vào mã QR để phóng to tối đa cho thí sinh quét.
+          </p>
+        </div>
+      </div>
+
+      <div className="toolbar-card">
+        <div className="toolbar-row">
+          <div className="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              className="search-input"
+              placeholder="Tìm tên chuyên khoa, mã khoa, ghi chú..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="search-clear"
+                onClick={() => setSearch('')}
+                aria-label="Xóa tìm kiếm"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          <div className="toolbar-right">
+            <span className="result-count">{filteredExams.length} chuyên khoa</span>
+            <div className="view-toggle" role="group" aria-label="Chế độ hiển thị">
+              <button
+                type="button"
+                className={`view-toggle-btn${layout === 'grid' ? ' is-active' : ''}`}
+                onClick={() => changeLayout('grid')}
+              >
+                Thẻ
+              </button>
+              <button
+                type="button"
+                className={`view-toggle-btn${layout === 'table' ? ' is-active' : ''}`}
+                onClick={() => changeLayout('table')}
+              >
+                Bảng
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {groups.length > 0 && (
+          <div className="filter-chips" role="group" aria-label="Lọc theo nhóm chuyên khoa">
+            <button
+              type="button"
+              className={`chip${selectedGroup === 'all' ? ' is-active' : ''}`}
+              onClick={() => setSelectedGroup('all')}
+            >
+              Tất cả ({exams.length})
+            </button>
+            {groups.map((g) => (
+              <button
+                key={g.name}
+                type="button"
+                className={`chip${selectedGroup === g.name ? ' is-active' : ''}`}
+                onClick={() => setSelectedGroup(g.name)}
+              >
+                {g.name} ({g.count})
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="empty-state">
+          <p style={{ margin: 0 }}>Đang tải danh sách chuyên khoa...</p>
+        </div>
+      ) : error ? (
+        <div className="empty-state">
+          <h3>Không thể kết nối máy chủ</h3>
+          <p>{error}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={loadData}>
+            Thử lại
+          </button>
+        </div>
+      ) : filteredExams.length === 0 ? (
+        <div className="empty-state">
+          <h3>Không tìm thấy chuyên khoa phù hợp</h3>
+          <p>Thử thay đổi từ khóa tìm kiếm hoặc chọn nhóm "Tất cả".</p>
+          {(search || selectedGroup !== 'all') && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setSearch('');
+                setSelectedGroup('all');
+              }}
+            >
+              Xóa bộ lọc
+            </button>
+          )}
+        </div>
+      ) : layout === 'grid' ? (
+        <div className="exam-grid">
+          {filteredExams.map((exam) => (
+            <article key={exam.id} className="exam-card">
+              <div className="exam-card-body">
+                <div className="exam-card-badges">
+                  {exam.groupName && <span className="badge badge-group">{exam.groupName}</span>}
+                  {exam.code && <span className="exam-code">{exam.code}</span>}
+                </div>
+                <h3 className="exam-card-title">{exam.name}</h3>
+                {exam.note && <p className="exam-card-note">{exam.note}</p>}
+                <a
+                  href={exam.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="exam-url-link"
+                  title={exam.url}
+                >
+                  {exam.url}
+                </a>
+                <div className="exam-card-actions">
+                  <a href={exam.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                    Mở link thi
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => handleCopyUrl(exam.url)}
+                  >
+                    Sao chép
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="qr-tile"
+                onClick={() => setQrExam(exam)}
+                aria-label={`Phóng to mã QR của ${exam.name}`}
+                title="Nhấn để phóng to tối đa mã QR"
+              >
+                <QRImage exam={exam} className="qr-tile-img" />
+                <span className="qr-tile-label">Phóng to</span>
+              </button>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th style={{ width: 56 }}>STT</th>
+                <th>Chuyên khoa</th>
+                <th>Nhóm</th>
+                <th>Đường dẫn thi</th>
+                <th style={{ textAlign: 'center', width: 96 }}>Mã QR</th>
+                <th style={{ width: 150 }}>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredExams.map((exam, idx) => (
+                <tr key={exam.id}>
+                  <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
+                  <td>
+                    <div className="table-name">{exam.name}</div>
+                    {exam.note && <div className="table-sub">{exam.note}</div>}
+                  </td>
+                  <td>
+                    {exam.groupName ? (
+                      <span className="badge badge-group">{exam.groupName}</span>
+                    ) : (
+                      <span style={{ color: 'var(--text-muted)' }}>—</span>
+                    )}
+                  </td>
+                  <td>
+                    <a
+                      href={exam.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="table-url-link"
+                      title={exam.url}
+                    >
+                      {exam.url}
+                    </a>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <button
+                      type="button"
+                      className="qr-thumb-sm"
+                      onClick={() => setQrExam(exam)}
+                      title="Phóng to mã QR"
+                    >
+                      <QRImage exam={exam} />
+                    </button>
+                  </td>
+                  <td>
+                    <div className="table-actions">
+                      <a href={exam.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                        Vào thi
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => handleCopyUrl(exam.url)}
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <QRLightbox exam={qrExam} onClose={() => setQrExam(null)} />
+    </section>
+  );
+}

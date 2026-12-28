@@ -1,0 +1,255 @@
+import { Router } from 'express';
+import { pool } from '../config/db.js';
+import { requireAdmin } from '../middleware/auth.js';
+
+const router = Router();
+
+function getDefaultTodayISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function isValidDateISO(val) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(val || ''));
+}
+
+function normalizeUrl(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return `https://${trimmed}`;
+  return '';
+}
+
+function formatZoomRow(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    date: String(row.session_date).slice(0, 10),
+    startTime: row.start_time || '',
+    endTime: row.end_time || '',
+    url: row.url,
+    meetingId: row.meeting_id || '',
+    passcode: row.passcode || '',
+    note: row.note || '',
+    isPinned: Boolean(row.is_pinned),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// Public: priority Zoom for Dashboard (Pinned -> Today -> Nearest Upcoming)
+router.get('/priority', async (req, res, next) => {
+  try {
+    const today = isValidDateISO(req.query.today) ? req.query.today : getDefaultTodayISO();
+    const [rows] = await pool.query(
+      'SELECT * FROM zoom_sessions ORDER BY session_date ASC, start_time ASC, id ASC'
+    );
+    const items = rows.map(formatZoomRow);
+
+    const todayList = items.filter((z) => z.date === today);
+    const pinnedAny = items.find((z) => z.isPinned);
+    const upcomingList = items.filter((z) => z.date > today);
+
+    let mode = 'empty';
+    let sessions = [];
+
+    if (pinnedAny) {
+      mode = 'pinned';
+      sessions = [pinnedAny, ...todayList.filter((z) => z.id !== pinnedAny.id)];
+    } else if (todayList.length > 0) {
+      mode = 'today';
+      sessions = todayList;
+    } else if (upcomingList.length > 0) {
+      mode = 'upcoming';
+      const nextDate = upcomingList[0].date;
+      sessions = upcomingList.filter((z) => z.date === nextDate);
+    }
+
+    return res.json({
+      today,
+      mode,
+      active: sessions[0] || null,
+      sessions,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Public: list all Zoom sessions with optional status/date filter
+router.get('/', async (req, res, next) => {
+  try {
+    const today = isValidDateISO(req.query.today) ? req.query.today : getDefaultTodayISO();
+    const filterDate = isValidDateISO(req.query.date) ? req.query.date : '';
+    const status = String(req.query.status || 'all');
+
+    const [allRows] = await pool.query(
+      'SELECT * FROM zoom_sessions ORDER BY session_date ASC, start_time ASC, id ASC'
+    );
+    const allItems = allRows.map(formatZoomRow);
+
+    const summary = {
+      total: allItems.length,
+      today: allItems.filter((z) => z.date === today).length,
+      upcoming: allItems.filter((z) => z.date > today).length,
+      past: allItems.filter((z) => z.date < today).length,
+    };
+
+    const items = allItems.filter((z) => {
+      if (filterDate && z.date !== filterDate) return false;
+      if (status === 'today') return z.date === today;
+      if (status === 'upcoming') return z.date > today;
+      if (status === 'past') return z.date < today;
+      return true;
+    });
+
+    return res.json({ today, items, summary });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Admin: create Zoom session
+router.post('/', requireAdmin, async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const title = String(req.body?.title || '').trim();
+    const date = String(req.body?.date || '').trim();
+    const startTime = String(req.body?.startTime || '').trim() || null;
+    const endTime = String(req.body?.endTime || '').trim() || null;
+    const url = normalizeUrl(req.body?.url);
+    const meetingId = String(req.body?.meetingId || '').trim() || null;
+    const passcode = String(req.body?.passcode || '').trim() || null;
+    const note = String(req.body?.note || '').trim() || null;
+    const isPinned = Boolean(req.body?.isPinned);
+
+    if (!title || !isValidDateISO(date) || !url) {
+      return res.status(400).json({ message: 'Vui lòng nhập tên phòng, ngày hợp lệ và đường dẫn Zoom.' });
+    }
+
+    await conn.beginTransaction();
+    if (isPinned) {
+      await conn.query('UPDATE zoom_sessions SET is_pinned = 0 WHERE is_pinned = 1');
+    }
+    const [result] = await conn.query(
+      `INSERT INTO zoom_sessions (title, session_date, start_time, end_time, url, meeting_id, passcode, note, is_pinned)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [title, date, startTime, endTime, url, meetingId, passcode, note, isPinned ? 1 : 0]
+    );
+    await conn.commit();
+
+    const [rows] = await pool.query('SELECT * FROM zoom_sessions WHERE id = ?', [result.insertId]);
+    return res.status(201).json({ item: formatZoomRow(rows[0]) });
+  } catch (err) {
+    await conn.rollback();
+    return next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// Admin: update Zoom session
+router.put('/:id', requireAdmin, async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: 'ID lịch Zoom không hợp lệ.' });
+    }
+
+    const title = String(req.body?.title || '').trim();
+    const date = String(req.body?.date || '').trim();
+    const startTime = String(req.body?.startTime || '').trim() || null;
+    const endTime = String(req.body?.endTime || '').trim() || null;
+    const url = normalizeUrl(req.body?.url);
+    const meetingId = String(req.body?.meetingId || '').trim() || null;
+    const passcode = String(req.body?.passcode || '').trim() || null;
+    const note = String(req.body?.note || '').trim() || null;
+    const isPinned = Boolean(req.body?.isPinned);
+
+    if (!title || !isValidDateISO(date) || !url) {
+      return res.status(400).json({ message: 'Vui lòng nhập tên phòng, ngày hợp lệ và đường dẫn Zoom.' });
+    }
+
+    const [existing] = await conn.query('SELECT id FROM zoom_sessions WHERE id = ?', [id]);
+    if (existing.length === 0) {
+      return res.status(404).json({ message: 'Không tìm thấy buổi Zoom.' });
+    }
+
+    await conn.beginTransaction();
+    if (isPinned) {
+      await conn.query('UPDATE zoom_sessions SET is_pinned = 0 WHERE is_pinned = 1 AND id <> ?', [id]);
+    }
+    await conn.query(
+      `UPDATE zoom_sessions
+       SET title = ?, session_date = ?, start_time = ?, end_time = ?, url = ?, meeting_id = ?, passcode = ?, note = ?, is_pinned = ?
+       WHERE id = ?`,
+      [title, date, startTime, endTime, url, meetingId, passcode, note, isPinned ? 1 : 0, id]
+    );
+    await conn.commit();
+
+    const [rows] = await pool.query('SELECT * FROM zoom_sessions WHERE id = ?', [id]);
+    return res.json({ item: formatZoomRow(rows[0]) });
+  } catch (err) {
+    await conn.rollback();
+    return next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// Admin: toggle pin priority
+router.patch('/:id/pin', requireAdmin, async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: 'ID lịch Zoom không hợp lệ.' });
+    }
+
+    const [rows] = await conn.query('SELECT id, is_pinned FROM zoom_sessions WHERE id = ?', [id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'Không tìm thấy buổi Zoom.' });
+    }
+
+    const nextPinned = rows[0].is_pinned ? 0 : 1;
+    await conn.beginTransaction();
+    await conn.query('UPDATE zoom_sessions SET is_pinned = 0 WHERE is_pinned = 1');
+    if (nextPinned === 1) {
+      await conn.query('UPDATE zoom_sessions SET is_pinned = 1 WHERE id = ?', [id]);
+    }
+    await conn.commit();
+
+    const [updated] = await pool.query('SELECT * FROM zoom_sessions WHERE id = ?', [id]);
+    return res.json({ item: formatZoomRow(updated[0]) });
+  } catch (err) {
+    await conn.rollback();
+    return next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// Admin: delete Zoom session
+router.delete('/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: 'ID lịch Zoom không hợp lệ.' });
+    }
+
+    const [result] = await pool.query('DELETE FROM zoom_sessions WHERE id = ?', [id]);
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Không tìm thấy buổi Zoom.' });
+    }
+    return res.json({ deleted: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+export default router;

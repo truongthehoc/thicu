@@ -1,0 +1,119 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const TOKEN_KEY = 'thicu_admin_token';
+
+export function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY) || '';
+}
+
+export function setStoredToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+export function resolveAssetUrl(path) {
+  if (!path) return '';
+  if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
+  return `${API_BASE}${path}`;
+}
+
+async function request(path, options = {}) {
+  const { method = 'GET', body, auth = false, isFormData = false } = options;
+  const headers = {};
+  if (!isFormData && body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (auth) {
+    const token = getStoredToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || `Yêu cầu thất bại (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  // Public
+  getExams({ q = '', group = 'all' } = {}) {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (group && group !== 'all') params.set('group', group);
+    const qs = params.toString();
+    return request(`/api/exams${qs ? `?${qs}` : ''}`);
+  },
+  getZooms({ today, date = '', status = 'all' } = {}) {
+    const params = new URLSearchParams();
+    if (today) params.set('today', today);
+    if (date) params.set('date', date);
+    if (status && status !== 'all') params.set('status', status);
+    const qs = params.toString();
+    return request(`/api/zooms${qs ? `?${qs}` : ''}`);
+  },
+  getPriorityZoom(today) {
+    const qs = today ? `?today=${encodeURIComponent(today)}` : '';
+    return request(`/api/zooms/priority${qs}`);
+  },
+
+  // Auth
+  login(username, password) {
+    return request('/api/auth/login', { method: 'POST', body: { username, password } });
+  },
+  getMe() {
+    return request('/api/auth/me', { auth: true });
+  },
+  changePassword(currentPassword, newPassword) {
+    return request('/api/auth/password', {
+      method: 'PUT',
+      auth: true,
+      body: { currentPassword, newPassword },
+    });
+  },
+
+  // Admin Exams
+  createExam(formData) {
+    return request('/api/exams', { method: 'POST', auth: true, body: formData, isFormData: true });
+  },
+  updateExam(id, formData) {
+    return request(`/api/exams/${id}`, {
+      method: 'PUT',
+      auth: true,
+      body: formData,
+      isFormData: true,
+    });
+  },
+  deleteExam(id) {
+    return request(`/api/exams/${id}`, { method: 'DELETE', auth: true });
+  },
+  bulkImportExams(items) {
+    return request('/api/exams/bulk', { method: 'POST', auth: true, body: { items } });
+  },
+
+  // Admin Zooms
+  createZoom(payload) {
+    return request('/api/zooms', { method: 'POST', auth: true, body: payload });
+  },
+  updateZoom(id, payload) {
+    return request(`/api/zooms/${id}`, { method: 'PUT', auth: true, body: payload });
+  },
+  togglePinZoom(id) {
+    return request(`/api/zooms/${id}/pin`, { method: 'PATCH', auth: true });
+  },
+  deleteZoom(id) {
+    return request(`/api/zooms/${id}`, { method: 'DELETE', auth: true });
+  },
+};
