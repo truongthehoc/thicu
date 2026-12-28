@@ -8,7 +8,7 @@ import { ensureDatabaseAndTables, pool, seedInitialData } from './config/db.js';
 import authRoutes from './routes/auth.js';
 import specialtyRoutes from './routes/specialties.js';
 import examRoutes from './routes/exams.js';
-import zoomRoutes from './routes/zooms.js';
+import zoomRoutes, { getPriorityZoomData } from './routes/zooms.js';
 import settingsRoutes, { getSiteSettings } from './routes/settings.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -84,7 +84,10 @@ if (fs.existsSync(frontendIndexHtml)) {
       return next();
     }
     try {
-      const settings = await getSiteSettings();
+      const [settings, priorityZoom] = await Promise.all([
+        getSiteSettings(),
+        getPriorityZoomData().catch(() => null),
+      ]);
       let html = rawIndexTemplate;
 
       if (settings.appName) {
@@ -104,10 +107,11 @@ if (fs.existsSync(frontendIndexHtml)) {
         );
       }
 
-      const safeJson = JSON.stringify(settings).replace(/</g, '\\u003c');
+      const safeSettingsJson = JSON.stringify(settings).replace(/</g, '\\u003c');
+      const safeZoomJson = JSON.stringify(priorityZoom).replace(/</g, '\\u003c');
       html = html.replace(
         '</head>',
-        `    <script>window.__SITE_SETTINGS__ = ${safeJson};</script>\n  </head>`
+        `    <script>window.__SITE_SETTINGS__ = ${safeSettingsJson}; window.__INITIAL_ZOOM__ = ${safeZoomJson};</script>\n  </head>`
       );
 
       res.set('Cache-Control', 'no-store, no-cache, must-revalidate');

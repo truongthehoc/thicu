@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { copyToClipboard, formatDateVN, getRelativeDateLabel, getTodayISO } from '../utils/date';
 import { useToast } from './Toast';
 
-export function ZoomHero({ priorityData }) {
+export function ZoomHero({ priorityData, loading = false }) {
   const { showToast } = useToast();
   const [selectedId, setSelectedId] = useState(null);
   const [mobileCollapsed, setMobileCollapsed] = useState(false);
@@ -19,6 +19,30 @@ export function ZoomHero({ priorityData }) {
   }, [sessions, selectedId]);
 
   const active = sessions.find((s) => s.id === selectedId) || sessions[0] || null;
+
+  // Never flash the "empty" message while data is still loading on initial paint
+  if (!active && (loading || priorityData === null)) {
+    return (
+      <div className="zoom-hero is-loading" aria-busy="true" aria-label="Đang tải thông tin phòng Zoom">
+        <div className="zoom-hero-top">
+          <div style={{ flex: 1 }}>
+            <div className="zoom-hero-meta">
+              <span className="zoom-skeleton-pill" style={{ width: 132 }} />
+              <span className="zoom-skeleton-pill" style={{ width: 118 }} />
+            </div>
+            <div className="zoom-skeleton-title" />
+          </div>
+          <div className="zoom-hero-actions">
+            <span className="zoom-skeleton-btn" />
+          </div>
+        </div>
+        <div className="zoom-hero-creds">
+          <span className="zoom-skeleton-pill" style={{ width: 150, height: 32 }} />
+          <span className="zoom-skeleton-pill" style={{ width: 110, height: 32 }} />
+        </div>
+      </div>
+    );
+  }
 
   if (!active) {
     return (

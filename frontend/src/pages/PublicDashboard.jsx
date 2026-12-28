@@ -8,12 +8,30 @@ import { CardPattern } from '../components/CardPattern';
 import { assignCardThemes } from '../utils/cardTheme';
 import { useToast } from '../components/Toast';
 
+const ZOOM_CACHE_KEY = 'thicu_priority_zoom_v1';
+
+function readInitialPriorityZoom(today) {
+  if (typeof window !== 'undefined' && window.__INITIAL_ZOOM__) {
+    return window.__INITIAL_ZOOM__;
+  }
+  try {
+    const raw = localStorage.getItem(ZOOM_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.today === today) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
 export function PublicDashboard() {
   const { showToast } = useToast();
   const [exams, setExams] = useState([]);
   const [groups, setGroups] = useState([]);
-  const [priorityZoom, setPriorityZoom] = useState(null);
   const [currentDay, setCurrentDay] = useState(() => getTodayISO());
+  const [priorityZoom, setPriorityZoom] = useState(() => readInitialPriorityZoom(getTodayISO()));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -30,6 +48,11 @@ export function PublicDashboard() {
       setExams(examRes.items || []);
       setGroups(examRes.groups || []);
       setPriorityZoom(zoomRes);
+      try {
+        localStorage.setItem(ZOOM_CACHE_KEY, JSON.stringify(zoomRes));
+      } catch {
+        // ignore
+      }
     } catch (err) {
       setError(err.message || 'Không thể tải dữ liệu từ máy chủ.');
     } finally {
@@ -92,7 +115,7 @@ export function PublicDashboard() {
   return (
     <section className="public-dashboard" aria-labelledby="dashboard-heading">
       <div className="dashboard-fixed-top">
-        <ZoomHero priorityData={priorityZoom} />
+        <ZoomHero priorityData={priorityZoom} loading={loading} />
 
         <div className="section-header">
           <div>

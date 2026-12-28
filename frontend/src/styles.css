@@ -371,6 +371,44 @@ img {
   display: none;
 }
 
+@keyframes zoomShimmer {
+  0% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0.42;
+  }
+}
+
+.zoom-skeleton-pill,
+.zoom-skeleton-title,
+.zoom-skeleton-btn {
+  display: inline-block;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2);
+  animation: zoomShimmer 1.3s ease-in-out infinite;
+}
+
+.zoom-skeleton-pill {
+  height: 24px;
+  border-radius: 999px;
+}
+
+.zoom-skeleton-title {
+  display: block;
+  width: min(280px, 70%);
+  height: 28px;
+  margin-top: 6px;
+}
+
+.zoom-skeleton-btn {
+  width: 148px;
+  height: 40px;
+}
+
 .zoom-hero-top {
   display: flex;
   align-items: flex-start;

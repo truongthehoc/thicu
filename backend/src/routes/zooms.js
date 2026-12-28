@@ -67,44 +67,50 @@ function formatZoomRow(row) {
   };
 }
 
+export async function getPriorityZoomData(rawToday) {
+  const today = isValidDateISO(rawToday) ? rawToday : getDefaultTodayISO();
+  const [rows] = await pool.query(
+    'SELECT * FROM zoom_sessions ORDER BY session_date ASC, start_time ASC, id ASC'
+  );
+  const items = rows.map(formatZoomRow);
+
+  const todayList = items.filter((z) => z.date === today);
+  const pinnedUpcoming = items.find((z) => z.isPinned && z.date > today);
+  const upcomingList = items.filter((z) => z.date > today);
+
+  let mode = 'empty';
+  let sessions = [];
+
+  if (todayList.length > 0) {
+    // Automatically prioritize today's Zoom sessions whenever today has Zoom link(s)
+    const pinnedToday = todayList.find((z) => z.isPinned);
+    mode = 'today';
+    sessions = pinnedToday
+      ? [pinnedToday, ...todayList.filter((z) => z.id !== pinnedToday.id)]
+      : todayList;
+  } else if (pinnedUpcoming) {
+    mode = 'pinned';
+    sessions = [pinnedUpcoming];
+  } else if (upcomingList.length > 0) {
+    mode = 'upcoming';
+    const nextDate = upcomingList[0].date;
+    sessions = upcomingList.filter((z) => z.date === nextDate);
+  }
+
+  return {
+    today,
+    mode,
+    active: sessions[0] || null,
+    sessions,
+  };
+}
+
 // Public: priority Zoom for Dashboard (Today first -> Pinned upcoming -> Nearest upcoming)
 router.get('/priority', async (req, res, next) => {
   try {
-    const today = isValidDateISO(req.query.today) ? req.query.today : getDefaultTodayISO();
-    const [rows] = await pool.query(
-      'SELECT * FROM zoom_sessions ORDER BY session_date ASC, start_time ASC, id ASC'
-    );
-    const items = rows.map(formatZoomRow);
-
-    const todayList = items.filter((z) => z.date === today);
-    const pinnedUpcoming = items.find((z) => z.isPinned && z.date > today);
-    const upcomingList = items.filter((z) => z.date > today);
-
-    let mode = 'empty';
-    let sessions = [];
-
-    if (todayList.length > 0) {
-      // Automatically prioritize today's Zoom sessions whenever today has Zoom link(s)
-      const pinnedToday = todayList.find((z) => z.isPinned);
-      mode = 'today';
-      sessions = pinnedToday
-        ? [pinnedToday, ...todayList.filter((z) => z.id !== pinnedToday.id)]
-        : todayList;
-    } else if (pinnedUpcoming) {
-      mode = 'pinned';
-      sessions = [pinnedUpcoming];
-    } else if (upcomingList.length > 0) {
-      mode = 'upcoming';
-      const nextDate = upcomingList[0].date;
-      sessions = upcomingList.filter((z) => z.date === nextDate);
-    }
-
-    return res.json({
-      today,
-      mode,
-      active: sessions[0] || null,
-      sessions,
-    });
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const data = await getPriorityZoomData(req.query.today);
+    return res.json(data);
   } catch (err) {
     return next(err);
   }
