@@ -4,6 +4,8 @@ import { copyToClipboard, getTodayISO } from '../utils/date';
 import { ZoomHero } from '../components/ZoomHero';
 import { QRImage } from '../components/QRImage';
 import { QRLightbox } from '../components/QRLightbox';
+import { CardPattern } from '../components/CardPattern';
+import { assignCardThemes } from '../utils/cardTheme';
 import { useToast } from '../components/Toast';
 
 export function PublicDashboard() {
@@ -53,6 +55,8 @@ export function PublicDashboard() {
       );
     });
   }, [exams, search, selectedGroup]);
+
+  const cardThemes = useMemo(() => assignCardThemes(filteredExams), [filteredExams]);
 
   const changeLayout = (next) => {
     setLayout(next);
@@ -183,50 +187,65 @@ export function PublicDashboard() {
         </div>
       ) : layout === 'grid' ? (
         <div className="exam-grid">
-          {filteredExams.map((exam) => (
-            <article key={exam.id} className="exam-card">
-              <div className="exam-card-body">
-                <div className="exam-card-badges">
-                  {exam.groupName && <span className="badge badge-group">{exam.groupName}</span>}
-                  {exam.code && <span className="exam-code">{exam.code}</span>}
-                </div>
-                <h3 className="exam-card-title">{exam.name}</h3>
-                {exam.note && <p className="exam-card-note">{exam.note}</p>}
-                <a
-                  href={exam.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="exam-url-link"
-                  title={exam.url}
-                >
-                  {exam.url}
-                </a>
-                <div className="exam-card-actions">
-                  <a href={exam.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                    Mở link thi
-                  </a>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => handleCopyUrl(exam.url)}
-                  >
-                    Sao chép
-                  </button>
-                </div>
-              </div>
+          {filteredExams.map((exam, idx) => {
+            const theme = cardThemes[idx];
+            const themeVars = {
+              '--card-accent': theme.accent,
+              '--card-accent-hover': theme.accentHover,
+              '--card-tint': theme.tint,
+              '--card-tint-end': theme.tintEnd,
+              '--card-border': theme.border,
+              '--card-badge-bg': theme.badgeBg,
+              '--card-badge-text': theme.badgeText,
+              '--card-shadow': theme.shadow,
+            };
+            return (
+              <article key={exam.id} className="exam-card is-themed" style={themeVars}>
+                <CardPattern pattern={theme.pattern} accent={theme.accent} />
 
-              <button
-                type="button"
-                className="qr-tile"
-                onClick={() => setQrExam(exam)}
-                aria-label={`Phóng to mã QR của ${exam.name}`}
-                title="Nhấn để phóng to tối đa mã QR"
-              >
-                <QRImage exam={exam} className="qr-tile-img" />
-                <span className="qr-tile-label">Phóng to</span>
-              </button>
-            </article>
-          ))}
+                <div className="exam-card-body">
+                  <div className="exam-card-badges">
+                    {exam.code && <span className="exam-code">{exam.code}</span>}
+                    {exam.groupName && <span className="badge badge-group">{exam.groupName}</span>}
+                  </div>
+                  <h3 className="exam-card-title">{exam.name}</h3>
+                  {exam.note && <p className="exam-card-note">{exam.note}</p>}
+                  <a
+                    href={exam.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="exam-url-link"
+                    title={exam.url}
+                  >
+                    {exam.url}
+                  </a>
+                  <div className="exam-card-actions">
+                    <a href={exam.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                      Mở link thi
+                    </a>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => handleCopyUrl(exam.url)}
+                    >
+                      Sao chép
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="qr-tile"
+                  onClick={() => setQrExam(exam)}
+                  aria-label={`Phóng to mã QR của ${exam.name}`}
+                  title="Nhấn để phóng to tối đa mã QR"
+                >
+                  <QRImage exam={exam} className="qr-tile-img" />
+                  <span className="qr-tile-label">Phóng to</span>
+                </button>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="table-wrap">
