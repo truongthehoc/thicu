@@ -90,94 +90,97 @@ export function PublicDashboard() {
   };
 
   return (
-    <section aria-labelledby="dashboard-heading">
-      <ZoomHero priorityData={priorityZoom} />
+    <section className="public-dashboard" aria-labelledby="dashboard-heading">
+      <div className="dashboard-fixed-top">
+        <ZoomHero priorityData={priorityZoom} />
 
-      <div className="section-header">
-        <div>
-          <h1 className="page-title" id="dashboard-heading">
-            Danh sách chuyên khoa thi
-          </h1>
-          <p className="page-desc">
-            Nhấn vào đường dẫn để mở link thi, hoặc nhấn vào mã QR để phóng to tối đa cho thí sinh quét.
-          </p>
-        </div>
-      </div>
-
-      <div className="toolbar-card">
-        <div className="toolbar-row">
-          <div className="search-box">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              type="search"
-              className="search-input"
-              placeholder="Tìm tên chuyên khoa, mã khoa, ghi chú..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                type="button"
-                className="search-clear"
-                onClick={() => setSearch('')}
-                aria-label="Xóa tìm kiếm"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            )}
+        <div className="section-header">
+          <div>
+            <h1 className="page-title" id="dashboard-heading">
+              Danh sách chuyên khoa thi
+            </h1>
+            <p className="page-desc">
+              Nhấn vào đường dẫn để mở link thi, hoặc nhấn vào mã QR để phóng to tối đa cho thí sinh quét.
+            </p>
           </div>
+        </div>
 
-          <div className="toolbar-right">
-            <span className="result-count">{filteredExams.length} chuyên khoa</span>
-            <div className="view-toggle" role="group" aria-label="Chế độ hiển thị">
-              <button
-                type="button"
-                className={`view-toggle-btn${layout === 'grid' ? ' is-active' : ''}`}
-                onClick={() => changeLayout('grid')}
-              >
-                Thẻ
-              </button>
-              <button
-                type="button"
-                className={`view-toggle-btn${layout === 'table' ? ' is-active' : ''}`}
-                onClick={() => changeLayout('table')}
-              >
-                Bảng
-              </button>
+        <div className="toolbar-card">
+          <div className="toolbar-row">
+            <div className="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="search"
+                className="search-input"
+                placeholder="Tìm tên chuyên khoa, mã khoa, ghi chú..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  onClick={() => setSearch('')}
+                  aria-label="Xóa tìm kiếm"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              )}
+            </div>
+
+            <div className="toolbar-right">
+              <span className="result-count">{filteredExams.length} chuyên khoa</span>
+              <div className="view-toggle" role="group" aria-label="Chế độ hiển thị">
+                <button
+                  type="button"
+                  className={`view-toggle-btn${layout === 'grid' ? ' is-active' : ''}`}
+                  onClick={() => changeLayout('grid')}
+                >
+                  Thẻ
+                </button>
+                <button
+                  type="button"
+                  className={`view-toggle-btn${layout === 'table' ? ' is-active' : ''}`}
+                  onClick={() => changeLayout('table')}
+                >
+                  Bảng
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        {groups.length > 0 && (
-          <div className="filter-chips" role="group" aria-label="Lọc theo nhóm chuyên khoa">
-            <button
-              type="button"
-              className={`chip${selectedGroup === 'all' ? ' is-active' : ''}`}
-              onClick={() => setSelectedGroup('all')}
-            >
-              Tất cả ({exams.length})
-            </button>
-            {groups.map((g) => (
+          {groups.length > 0 && (
+            <div className="filter-chips" role="group" aria-label="Lọc theo nhóm chuyên khoa">
               <button
-                key={g.name}
                 type="button"
-                className={`chip${selectedGroup === g.name ? ' is-active' : ''}`}
-                onClick={() => setSelectedGroup(g.name)}
+                className={`chip${selectedGroup === 'all' ? ' is-active' : ''}`}
+                onClick={() => setSelectedGroup('all')}
               >
-                {g.name} ({g.count})
+                Tất cả ({exams.length})
               </button>
-            ))}
-          </div>
-        )}
+              {groups.map((g) => (
+                <button
+                  key={g.name}
+                  type="button"
+                  className={`chip${selectedGroup === g.name ? ' is-active' : ''}`}
+                  onClick={() => setSelectedGroup(g.name)}
+                >
+                  {g.name} ({g.count})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      {loading ? (
+      <div className="exam-list-scroll">
+        {loading ? (
         <div className="empty-state">
           <p style={{ margin: 0 }}>Đang tải danh sách chuyên khoa...</p>
         </div>
@@ -337,6 +340,7 @@ export function PublicDashboard() {
           </table>
         </div>
       )}
+      </div>
 
       <QRLightbox exam={qrExam} onClose={() => setQrExam(null)} />
     </section>

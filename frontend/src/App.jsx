@@ -23,20 +23,24 @@ function AppLayout() {
     );
   }
 
+  const isDashboardHome = location.pathname === '/';
+
   // Public site only (/ and /zoom)
   return (
     <>
       <Header />
-      <main className="main-container">
+      <main className={`main-container${isDashboardHome ? ' is-dashboard-locked' : ''}`}>
         <Routes>
           <Route path="/" element={<PublicDashboard />} />
           <Route path="/zoom" element={<PublicZoomPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <footer className="site-footer">
-        Cổng Tra cứu Kỳ thi &amp; Lịch Zoom
-      </footer>
+      {!isDashboardHome && (
+        <footer className="site-footer">
+          Cổng Tra cứu Kỳ thi &amp; Lịch Zoom
+        </footer>
+      )}
     </>
   );
 }

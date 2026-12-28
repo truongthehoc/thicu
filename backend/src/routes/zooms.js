@@ -21,6 +21,27 @@ function isValidDateISO(val) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(val || ''));
 }
 
+function expandDateRange(startISO, endISO, maxDays = 90) {
+  const [sy, sm, sd] = startISO.split('-').map(Number);
+  const [ey, em, ed] = endISO.split('-').map(Number);
+  const start = Date.UTC(sy, sm - 1, sd);
+  const end = Date.UTC(ey, em - 1, ed);
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
+
+  const totalDays = Math.floor((end - start) / 86400000) + 1;
+  if (totalDays > maxDays) return { error: `Chỉ hỗ trợ tạo lặp tối đa ${maxDays} ngày một lần.` };
+
+  const dates = [];
+  for (let i = 0; i < totalDays; i += 1) {
+    const dt = new Date(start + i * 86400000);
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    dates.push(`${y}-${m}-${d}`);
+  }
+  return { dates };
+}
+
 function normalizeUrl(raw) {
   const trimmed = String(raw || '').trim();
   if (!trimmed) return '';
@@ -122,12 +143,14 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// Admin: create Zoom session
+// Admin: create Zoom session (supports single day or date range repeat: date -> endDate)
 router.post('/', requireAdmin, async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const title = String(req.body?.title || '').trim();
     const date = String(req.body?.date || '').trim();
+    const rawEndDate = String(req.body?.endDate || '').trim();
+    const endDate = rawEndDate || date;
     const startTime = String(req.body?.startTime || '').trim() || null;
     const endTime = String(req.body?.endTime || '').trim() || null;
     const url = normalizeUrl(req.body?.url);
@@ -136,23 +159,61 @@ router.post('/', requireAdmin, async (req, res, next) => {
     const note = String(req.body?.note || '').trim() || null;
     const isPinned = Boolean(req.body?.isPinned);
 
-    if (!title || !isValidDateISO(date) || !url) {
-      return res.status(400).json({ message: 'Vui lòng nhập tên phòng, ngày hợp lệ và đường dẫn Zoom.' });
+    if (!title || !isValidDateISO(date) || !isValidDateISO(endDate) || !url) {
+      return res.status(400).json({ message: 'Vui lòng nhập tên phòng, khoảng ngày hợp lệ và đường dẫn Zoom.' });
     }
+
+    const range = expandDateRange(date, endDate, 90);
+    if (!range) {
+      return res.status(400).json({ message: 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.' });
+    }
+    if (range.error) {
+      return res.status(400).json({ message: range.error });
+    }
+
+    const today = getDefaultTodayISO();
+    const pinDate = isPinned
+      ? range.dates.includes(today)
+        ? today
+        : range.dates[0]
+      : null;
 
     await conn.beginTransaction();
     if (isPinned) {
       await conn.query('UPDATE zoom_sessions SET is_pinned = 0 WHERE is_pinned = 1');
     }
-    const [result] = await conn.query(
-      `INSERT INTO zoom_sessions (title, session_date, start_time, end_time, url, meeting_id, passcode, note, is_pinned)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [title, date, startTime, endTime, url, meetingId, passcode, note, isPinned ? 1 : 0]
-    );
+
+    const insertedIds = [];
+    for (const sessionDate of range.dates) {
+      const [result] = await conn.query(
+        `INSERT INTO zoom_sessions (title, session_date, start_time, end_time, url, meeting_id, passcode, note, is_pinned)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          title,
+          sessionDate,
+          startTime,
+          endTime,
+          url,
+          meetingId,
+          passcode,
+          note,
+          pinDate === sessionDate ? 1 : 0,
+        ]
+      );
+      insertedIds.push(result.insertId);
+    }
     await conn.commit();
 
-    const [rows] = await pool.query('SELECT * FROM zoom_sessions WHERE id = ?', [result.insertId]);
-    return res.status(201).json({ item: formatZoomRow(rows[0]) });
+    const [rows] = await pool.query(
+      'SELECT * FROM zoom_sessions WHERE id IN (?) ORDER BY session_date ASC, id ASC',
+      [insertedIds]
+    );
+    const items = rows.map(formatZoomRow);
+    return res.status(201).json({
+      item: items[0],
+      items,
+      createdCount: items.length,
+    });
   } catch (err) {
     await conn.rollback();
     return next(err);
