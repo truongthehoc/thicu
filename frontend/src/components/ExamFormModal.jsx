@@ -34,15 +34,13 @@ export function ExamFormModal({
 
   // Quick-add specialty inline inside modal
   const [showQuickAdd, setShowQuickAdd] = useState(false);
-  const [quickName, setQuickName] = useState('');
   const [quickCode, setQuickCode] = useState('');
-  const [quickGroup, setQuickGroup] = useState('');
+  const [quickName, setQuickName] = useState('');
   const [creatingSpec, setCreatingSpec] = useState(false);
 
   // Manual fallback fields
-  const [name, setName] = useState(exam?.name || '');
   const [code, setCode] = useState(exam?.code || '');
-  const [groupName, setGroupName] = useState(exam?.groupName || '');
+  const [name, setName] = useState(exam?.name || '');
 
   // Core exam link fields
   const [url, setUrl] = useState(exam?.url || '');
@@ -72,20 +70,9 @@ export function ExamFormModal({
     return specialties.filter(
       (s) =>
         s.name.toLowerCase().includes(q) ||
-        (s.code || '').toLowerCase().includes(q) ||
-        (s.groupName || '').toLowerCase().includes(q)
+        (s.code || '').toLowerCase().includes(q)
     );
   }, [specialties, specFilter]);
-
-  const groupedSpecialties = useMemo(() => {
-    const map = new Map();
-    filteredSpecialties.forEach((s) => {
-      const grp = s.groupName || 'Chưa phân nhóm';
-      if (!map.has(grp)) map.set(grp, []);
-      map.get(grp).push(s);
-    });
-    return Array.from(map.entries());
-  }, [filteredSpecialties]);
 
   useEffect(() => {
     let active = true;
@@ -128,18 +115,16 @@ export function ExamFormModal({
     setCreatingSpec(true);
     try {
       const res = await api.createSpecialty({
-        name: quickName.trim(),
         code: quickCode.trim(),
-        groupName: quickGroup.trim(),
+        name: quickName.trim(),
       });
       const created = res.item;
       if (onSpecialtyCreated) onSpecialtyCreated(created);
       setSpecialtyId(String(created.id));
       setUseManual(false);
       setShowQuickAdd(false);
-      setQuickName('');
       setQuickCode('');
-      setQuickGroup('');
+      setQuickName('');
       showToast(`Đã thêm "${created.name}" vào danh mục`, 'success');
     } catch (err) {
       showToast(err.message || 'Không thể tạo chuyên khoa', 'error');
@@ -184,9 +169,8 @@ export function ExamFormModal({
     if (!useManual && specialtyId) {
       formData.append('specialtyId', specialtyId);
     } else {
-      formData.append('name', name.trim());
       formData.append('code', code.trim());
-      formData.append('groupName', groupName.trim());
+      formData.append('name', name.trim());
     }
     formData.append('url', url.trim());
     formData.append('note', note.trim());
@@ -291,48 +275,31 @@ export function ExamFormModal({
                       required
                     >
                       <option value="">-- Chọn chuyên khoa trong danh mục --</option>
-                      {groupedSpecialties.map(([groupLabel, items]) => (
-                        <optgroup key={groupLabel} label={groupLabel}>
-                          {items.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                              {s.code ? ` (${s.code})` : ''}
-                            </option>
-                          ))}
-                        </optgroup>
+                      {filteredSpecialties.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.code ? `${s.code} - ${s.name}` : s.name}
+                        </option>
                       ))}
                     </select>
 
                     {selectedSpecialty && (
                       <div className="selected-spec-pill">
-                        <span className="selected-spec-name">{selectedSpecialty.name}</span>
                         {selectedSpecialty.code && (
                           <span className="exam-code">{selectedSpecialty.code}</span>
                         )}
-                        {selectedSpecialty.groupName && (
-                          <span className="badge badge-group">{selectedSpecialty.groupName}</span>
-                        )}
+                        <span className="selected-spec-name">{selectedSpecialty.name}</span>
                       </div>
                     )}
 
                     {showQuickAdd && (
                       <div className="quick-add-box">
-                        <div className="quick-add-title">Thêm nhanh vào Danh mục chuyên khoa</div>
+                        <div className="quick-add-title">Thêm nhanh chuyên khoa</div>
                         <div className="form-grid" style={{ gap: 10 }}>
-                          <div className="form-group span-2">
-                            <input
-                              type="text"
-                              className="form-control"
-                              placeholder="Tên chuyên khoa *"
-                              value={quickName}
-                              onChange={(e) => setQuickName(e.target.value)}
-                            />
-                          </div>
                           <div className="form-group">
                             <input
                               type="text"
                               className="form-control"
-                              placeholder="Mã CK (VD: CK-NOI01)"
+                              placeholder="Mã chuyên khoa (VD: CK-NOI01)"
                               value={quickCode}
                               onChange={(e) => setQuickCode(e.target.value)}
                             />
@@ -341,9 +308,9 @@ export function ExamFormModal({
                             <input
                               type="text"
                               className="form-control"
-                              placeholder="Nhóm (VD: Nội khoa)"
-                              value={quickGroup}
-                              onChange={(e) => setQuickGroup(e.target.value)}
+                              placeholder="Tên chuyên khoa *"
+                              value={quickName}
+                              onChange={(e) => setQuickName(e.target.value)}
                             />
                           </div>
                         </div>
@@ -369,17 +336,6 @@ export function ExamFormModal({
                   </>
                 ) : (
                   <div className="form-grid" style={{ marginTop: 4 }}>
-                    <div className="form-group span-2">
-                      <input
-                        id="exam-name"
-                        type="text"
-                        className="form-control"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Tên chuyên khoa *"
-                        required
-                      />
-                    </div>
                     <div className="form-group">
                       <input
                         type="text"
@@ -391,11 +347,13 @@ export function ExamFormModal({
                     </div>
                     <div className="form-group">
                       <input
+                        id="exam-name"
                         type="text"
                         className="form-control"
-                        value={groupName}
-                        onChange={(e) => setGroupName(e.target.value)}
-                        placeholder="Nhóm chuyên khoa"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Tên chuyên khoa *"
+                        required
                       />
                     </div>
                   </div>

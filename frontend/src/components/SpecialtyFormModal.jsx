@@ -2,24 +2,11 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { useToast } from './Toast';
 
-export function SpecialtyFormModal({ specialty, existingGroups = [], onClose, onSaved }) {
+export function SpecialtyFormModal({ specialty, onClose, onSaved }) {
   const { showToast } = useToast();
-  const [name, setName] = useState(specialty?.name || '');
   const [code, setCode] = useState(specialty?.code || '');
-  const [groupName, setGroupName] = useState(specialty?.groupName || '');
-  const [defaultNote, setDefaultNote] = useState(specialty?.defaultNote || '');
+  const [name, setName] = useState(specialty?.name || '');
   const [saving, setSaving] = useState(false);
-
-  const groupSuggestions = Array.from(
-    new Set([
-      'Nội khoa',
-      'Ngoại khoa',
-      'Sản - Nhi',
-      'Chuyên khoa lẻ',
-      'Cận lâm sàng',
-      ...existingGroups.map((g) => (typeof g === 'string' ? g : g.name)).filter(Boolean),
-    ])
-  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -29,10 +16,10 @@ export function SpecialtyFormModal({ specialty, existingGroups = [], onClose, on
     }
 
     const payload = {
-      name: name.trim(),
       code: code.trim(),
-      groupName: groupName.trim(),
-      defaultNote: defaultNote.trim(),
+      name: name.trim(),
+      groupName: '',
+      defaultNote: '',
       syncExams: true,
     };
 
@@ -42,7 +29,7 @@ export function SpecialtyFormModal({ specialty, existingGroups = [], onClose, on
       if (specialty?.id) {
         const res = await api.updateSpecialty(specialty.id, payload);
         savedItem = res.item;
-        showToast('Đã cập nhật chuyên khoa trong danh mục', 'success');
+        showToast('Đã cập nhật chuyên khoa', 'success');
       } else {
         const res = await api.createSpecialty(payload);
         savedItem = res.item;
@@ -67,10 +54,10 @@ export function SpecialtyFormModal({ specialty, existingGroups = [], onClose, on
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-dialog">
+      <div className="modal-dialog" style={{ maxWidth: 460 }}>
         <div className="modal-header">
           <h3 className="modal-title" id="specialty-modal-title">
-            {specialty?.id ? 'Chỉnh sửa chuyên khoa' : 'Thêm chuyên khoa vào danh mục'}
+            {specialty?.id ? 'Chỉnh sửa chuyên khoa' : 'Thêm chuyên khoa'}
           </h3>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -82,23 +69,7 @@ export function SpecialtyFormModal({ specialty, existingGroups = [], onClose, on
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
-            <div className="form-grid">
-              <div className="form-group span-2">
-                <label className="form-label" htmlFor="spec-name">
-                  Tên chuyên khoa <span className="req">*</span>
-                </label>
-                <input
-                  id="spec-name"
-                  type="text"
-                  className="form-control"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="VD: Nội khoa tổng quát"
-                  autoFocus
-                  required
-                />
-              </div>
-
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="spec-code">
                   Mã chuyên khoa
@@ -110,44 +81,23 @@ export function SpecialtyFormModal({ specialty, existingGroups = [], onClose, on
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="VD: CK-NOI01"
+                  autoFocus
                 />
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="spec-group">
-                  Nhóm chuyên khoa
+                <label className="form-label" htmlFor="spec-name">
+                  Tên chuyên khoa <span className="req">*</span>
                 </label>
                 <input
-                  id="spec-group"
+                  id="spec-name"
                   type="text"
                   className="form-control"
-                  list="specialty-group-suggestions"
-                  value={groupName}
-                  onChange={(e) => setGroupName(e.target.value)}
-                  placeholder="VD: Nội khoa"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="VD: Nội khoa tổng quát"
+                  required
                 />
-                <datalist id="specialty-group-suggestions">
-                  {groupSuggestions.map((g) => (
-                    <option key={g} value={g} />
-                  ))}
-                </datalist>
-              </div>
-
-              <div className="form-group span-2">
-                <label className="form-label" htmlFor="spec-note">
-                  Ghi chú mặc định (tùy chọn)
-                </label>
-                <input
-                  id="spec-note"
-                  type="text"
-                  className="form-control"
-                  value={defaultNote}
-                  onChange={(e) => setDefaultNote(e.target.value)}
-                  placeholder="VD: Thời gian làm bài 90 phút"
-                />
-                <span className="form-hint">
-                  Tự động gợi ý khi admin chọn chuyên khoa này để thêm link thi.
-                </span>
               </div>
             </div>
           </div>
@@ -157,7 +107,7 @@ export function SpecialtyFormModal({ specialty, existingGroups = [], onClose, on
               Hủy
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Đang lưu...' : specialty?.id ? 'Cập nhật' : 'Thêm vào danh mục'}
+              {saving ? 'Đang lưu...' : specialty?.id ? 'Cập nhật' : 'Thêm chuyên khoa'}
             </button>
           </div>
         </form>

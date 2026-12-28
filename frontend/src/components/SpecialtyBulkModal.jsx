@@ -16,18 +16,22 @@ export function SpecialtyBulkModal({ onClose, onImported }) {
 
     const items = lines
       .map((line) => {
-        const parts = line.split('|').map((p) => p.trim());
-        return {
-          name: parts[0] || '',
-          code: parts[1] || '',
-          groupName: parts[2] || '',
-          defaultNote: parts[3] || '',
-        };
+        // Support "MA_CK - Ten chuyen khoa" or "MA_CK | Ten chuyen khoa" or plain "Ten chuyen khoa"
+        if (line.includes('|')) {
+          const [first, ...rest] = line.split('|').map((p) => p.trim());
+          const joined = rest.join(' - ').trim();
+          return joined ? { code: first, name: joined } : { code: '', name: first };
+        }
+        const dashMatch = line.match(/^([^\s-]+(?:-[^\s-]+)*)\s+-\s+(.+)$/);
+        if (dashMatch) {
+          return { code: dashMatch[1].trim(), name: dashMatch[2].trim() };
+        }
+        return { code: '', name: line };
       })
       .filter((item) => item.name);
 
     if (items.length === 0) {
-      showToast('Vui lòng nhập ít nhất 1 dòng tên chuyên khoa.', 'error');
+      showToast('Vui lòng nhập ít nhất 1 dòng chuyên khoa.', 'error');
       return;
     }
 
@@ -35,7 +39,7 @@ export function SpecialtyBulkModal({ onClose, onImported }) {
     try {
       const res = await api.bulkImportSpecialties(items);
       const skipMsg = res.skipped > 0 ? ` (bỏ qua ${res.skipped} mục trùng tên)` : '';
-      showToast(`Đã thêm ${res.inserted} chuyên khoa vào danh mục${skipMsg}`, 'success');
+      showToast(`Đã thêm ${res.inserted} chuyên khoa${skipMsg}`, 'success');
       onImported();
       onClose();
     } catch (err) {
@@ -75,9 +79,7 @@ export function SpecialtyBulkModal({ onClose, onImported }) {
                 Mỗi dòng 1 chuyên khoa theo định dạng:
               </label>
               <div className="form-hint" style={{ marginBottom: 6 }}>
-                <code>Tên chuyên khoa | Mã CK (tùy chọn) | Nhóm (tùy chọn) | Ghi chú (tùy chọn)</code>
-                <br />
-                Hoặc chỉ cần gõ mỗi dòng 1 tên chuyên khoa.
+                <code>Mã chuyên khoa - Tên chuyên khoa</code> (hoặc chỉ cần gõ <code>Tên chuyên khoa</code>)
               </div>
               <textarea
                 id="spec-bulk-text"
@@ -86,9 +88,9 @@ export function SpecialtyBulkModal({ onClose, onImported }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={
-                  'Nội khoa tổng quát | CK-NOI01 | Nội khoa\n' +
-                  'Tim mạch can thiệp | CK-TIM02 | Nội khoa\n' +
-                  'Tai Mũi Họng | CK-TMH | Chuyên khoa lẻ'
+                  'CK-NOI01 - Nội khoa tổng quát\n' +
+                  'CK-TIM02 - Tim mạch can thiệp\n' +
+                  'CK-TMH - Tai Mũi Họng'
                 }
                 autoFocus
                 required

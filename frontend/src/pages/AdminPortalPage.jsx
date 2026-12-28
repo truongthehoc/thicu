@@ -49,7 +49,6 @@ export function AdminPortalPage() {
   const [exams, setExams] = useState([]);
   const [examGroups, setExamGroups] = useState([]);
   const [specialties, setSpecialties] = useState([]);
-  const [specialtyGroups, setSpecialtyGroups] = useState([]);
   const [zooms, setZooms] = useState([]);
   const [zoomSummary, setZoomSummary] = useState({ total: 0, today: 0, upcoming: 0, past: 0 });
   const [loading, setLoading] = useState(true);
@@ -58,7 +57,6 @@ export function AdminPortalPage() {
   const [examGroupFilter, setExamGroupFilter] = useState('all');
 
   const [specSearch, setSpecSearch] = useState('');
-  const [specGroupFilter, setSpecGroupFilter] = useState('all');
 
   const [zoomStatus, setZoomStatus] = useState('all');
   const [zoomDate, setZoomDate] = useState('');
@@ -84,7 +82,6 @@ export function AdminPortalPage() {
       setExams(examRes.items || []);
       setExamGroups(examRes.groups || []);
       setSpecialties(specRes.items || []);
-      setSpecialtyGroups(specRes.groups || []);
       setZooms(zoomRes.items || []);
       setZoomSummary(zoomRes.summary || { total: 0, today: 0, upcoming: 0, past: 0 });
     } catch (err) {
@@ -117,17 +114,13 @@ export function AdminPortalPage() {
 
   const filteredSpecialties = useMemo(() => {
     const q = specSearch.trim().toLowerCase();
-    return specialties.filter((s) => {
-      if (specGroupFilter !== 'all' && s.groupName !== specGroupFilter) return false;
-      if (!q) return true;
-      return (
+    if (!q) return specialties;
+    return specialties.filter(
+      (s) =>
         s.name.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q) ||
-        s.groupName.toLowerCase().includes(q) ||
-        s.defaultNote.toLowerCase().includes(q)
-      );
-    });
-  }, [specialties, specSearch, specGroupFilter]);
+        (s.code || '').toLowerCase().includes(q)
+    );
+  }, [specialties, specSearch]);
 
   const filteredZooms = useMemo(() => {
     return zooms.filter((z) => {
@@ -600,10 +593,6 @@ export function AdminPortalPage() {
                   <div className="stat-value">{specialties.length}</div>
                 </div>
                 <div className="stat-card">
-                  <div className="stat-label">Số nhóm</div>
-                  <div className="stat-value">{specialtyGroups.length}</div>
-                </div>
-                <div className="stat-card">
                   <div className="stat-label">Đã có link thi</div>
                   <div className="stat-value" style={{ color: 'var(--success)' }}>
                     {specWithExamCount}
@@ -627,7 +616,7 @@ export function AdminPortalPage() {
                     <input
                       type="search"
                       className="search-input"
-                      placeholder="Tìm chuyên khoa theo tên, mã hoặc nhóm..."
+                      placeholder="Tìm theo mã chuyên khoa hoặc tên chuyên khoa..."
                       value={specSearch}
                       onChange={(e) => setSpecSearch(e.target.value)}
                     />
@@ -639,34 +628,12 @@ export function AdminPortalPage() {
                     </button>
                   </div>
                 </div>
-
-                {specialtyGroups.length > 0 && (
-                  <div className="filter-chips">
-                    <button
-                      type="button"
-                      className={`chip${specGroupFilter === 'all' ? ' is-active' : ''}`}
-                      onClick={() => setSpecGroupFilter('all')}
-                    >
-                      Tất cả ({specialties.length})
-                    </button>
-                    {specialtyGroups.map((g) => (
-                      <button
-                        key={g.name}
-                        type="button"
-                        className={`chip${specGroupFilter === g.name ? ' is-active' : ''}`}
-                        onClick={() => setSpecGroupFilter(g.name)}
-                      >
-                        {g.name} ({g.count})
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
 
               {filteredSpecialties.length === 0 ? (
                 <div className="empty-state">
                   <h3>Danh mục chuyên khoa đang trống</h3>
-                  <p>Thêm sẵn các chuyên khoa để khi tạo link thi chỉ cần chọn và dán URL.</p>
+                  <p>Thêm sẵn Mã &amp; Tên chuyên khoa để khi tạo link thi chỉ cần chọn và dán URL.</p>
                   <div style={{ display: 'inline-flex', gap: 8 }}>
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditingSpecialty(null)}>
                       + Thêm chuyên khoa
@@ -682,9 +649,8 @@ export function AdminPortalPage() {
                     <thead>
                       <tr>
                         <th style={{ width: 52 }}>STT</th>
+                        <th style={{ width: 170 }}>Mã chuyên khoa</th>
                         <th>Tên chuyên khoa</th>
-                        <th>Mã CK</th>
-                        <th>Nhóm</th>
                         <th style={{ width: 130 }}>Link thi</th>
                         <th style={{ width: 225 }}>Thao tác</th>
                       </tr>
@@ -694,10 +660,6 @@ export function AdminPortalPage() {
                         <tr key={spec.id}>
                           <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
                           <td>
-                            <div className="table-name">{spec.name}</div>
-                            {spec.defaultNote && <div className="table-sub">{spec.defaultNote}</div>}
-                          </td>
-                          <td>
                             {spec.code ? (
                               <span className="exam-code">{spec.code}</span>
                             ) : (
@@ -705,11 +667,7 @@ export function AdminPortalPage() {
                             )}
                           </td>
                           <td>
-                            {spec.groupName ? (
-                              <span className="badge badge-group">{spec.groupName}</span>
-                            ) : (
-                              <span style={{ color: 'var(--text-muted)' }}>—</span>
-                            )}
+                            <div className="table-name">{spec.name}</div>
                           </td>
                           <td>
                             {spec.examCount > 0 ? (
@@ -918,7 +876,6 @@ export function AdminPortalPage() {
       {editingSpecialty !== undefined && (
         <SpecialtyFormModal
           specialty={editingSpecialty}
-          existingGroups={specialtyGroups}
           onClose={() => setEditingSpecialty(undefined)}
           onSaved={loadAll}
         />
