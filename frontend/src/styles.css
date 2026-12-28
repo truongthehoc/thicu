@@ -284,8 +284,8 @@ img {
 
 @media (max-width: 900px) {
   .exam-list-scroll {
-    max-height: 68vh;
-    padding: 4px 4px 12px 0;
+    overflow: visible;
+    padding: 0;
   }
 }
 
@@ -2234,6 +2234,58 @@ textarea.form-control {
   background: #991b1b;
 }
 
+.header-date-short {
+  display: none;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+.hero-tag-live {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.hero-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.28);
+  flex-shrink: 0;
+}
+
+.zoom-mobile-toggle {
+  display: none;
+  margin-left: auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cred-copy-icon {
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0.4;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .site-footer {
   max-width: var(--container-max);
   margin: 0 auto;
@@ -2244,45 +2296,459 @@ textarea.form-control {
   border-top: 1px solid var(--border);
 }
 
+/* Tablet & Mobile (<= 900px) */
 @media (max-width: 900px) {
-  .header-inner {
-    flex-wrap: wrap;
-    padding: 12px 16px;
+  :root {
+    --header-h: 58px;
   }
 
-  .header-date {
+  .header-inner {
+    flex-wrap: nowrap;
+    min-height: 58px;
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .brand-title {
+    font-size: 15px;
+  }
+
+  .brand-subtitle {
+    font-size: 11px;
+  }
+
+  .desktop-nav,
+  .header-date-full {
     display: none;
   }
 
-  .nav-tabs {
-    order: 3;
-    width: 100%;
-    justify-content: space-between;
+  .header-date-short {
+    display: inline-flex;
+    padding: 6px 10px;
+    font-size: 12px;
+    gap: 5px;
   }
 
-  .nav-tab {
-    flex: 1;
+  /* Native-feel Mobile Bottom Tab Bar */
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06);
+  }
+
+  .mobile-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
-    padding: 8px 10px;
-    font-size: 12.5px;
+    gap: 3px;
+    padding: 6px 8px;
+    border-radius: 12px;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: background var(--transition), color var(--transition);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-tab-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 26px;
+    border-radius: 999px;
+    transition: background var(--transition), color var(--transition);
+  }
+
+  .mobile-tab.is-active {
+    color: #190072;
+  }
+
+  .mobile-tab.is-active .mobile-tab-icon {
+    background: #eef0ff;
+    color: #190072;
+  }
+
+  .main-container {
+    padding: 14px 14px calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .site-footer {
+    padding: 16px 14px calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Mobile Zoom Hero */
+  .zoom-mobile-toggle {
+    display: inline-flex;
+  }
+
+  .zoom-hero {
+    padding: 16px;
+    border-radius: var(--radius-lg);
+    margin-bottom: 16px;
+  }
+
+  .zoom-hero.is-mobile-collapsed {
+    padding: 12px 14px;
+  }
+
+  .zoom-hero.is-mobile-collapsed .zoom-collapsible {
+    display: none;
+  }
+
+  .zoom-hero.is-mobile-collapsed .zoom-hero-title {
+    font-size: 16px;
+    margin-bottom: 0;
   }
 
   .zoom-hero-top {
     flex-direction: column;
+    gap: 12px;
+  }
+
+  .zoom-hero-meta {
+    gap: 6px;
+    margin-bottom: 8px;
+    width: 100%;
+  }
+
+  .hero-tag {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+
+  .zoom-hero-title {
+    font-size: 18px;
+    margin-bottom: 4px;
+  }
+
+  .zoom-hero-note {
+    font-size: 13px;
+  }
+
+  .zoom-hero-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+
+  .zoom-join-btn {
+    min-height: 42px;
+    font-size: 14px;
+  }
+
+  .zoom-schedule-btn {
+    min-height: 42px;
+    padding: 0 14px;
+  }
+
+  .zoom-hero-creds {
+    margin-top: 12px;
+    gap: 7px;
+  }
+
+  .cred-chip {
+    padding: 7px 10px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+
+  /* Sticky Search & Filter Toolbar on Mobile */
+  .public-dashboard .toolbar-card {
+    position: sticky;
+    top: calc(var(--header-h) + 6px);
+    z-index: 25;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+  }
+
+  /* Horizontal swipeable chips on mobile */
+  .filter-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip {
+    flex-shrink: 0;
+    padding: 6px 12px;
+  }
+
+  /* Prevent iOS Safari zoom on input focus */
+  .search-input,
+  .form-control {
+    font-size: 16px;
+  }
+
+  .toast-container {
+    left: 14px;
+    right: 14px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    align-items: center;
+  }
+
+  .toast {
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
   }
 }
 
+/* Phones (<= 640px) */
 @media (max-width: 640px) {
-  .main-container {
-    padding: 16px 14px 48px;
+  .page-title {
+    font-size: 18px;
   }
 
-  .zoom-hero {
-    padding: 20px 18px;
+  .page-desc {
+    font-size: 13px;
   }
 
+  .section-header {
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+
+  .toolbar-card {
+    padding: 12px;
+    border-radius: var(--radius-md);
+    margin-bottom: 14px;
+    gap: 10px;
+  }
+
+  .toolbar-row {
+    gap: 10px;
+  }
+
+  .search-box {
+    flex: 1 1 100%;
+  }
+
+  .toolbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* 2x2 Stats Grid on Phone */
+  .stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .stat-card {
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+  }
+
+  .stat-label {
+    font-size: 11.5px;
+  }
+
+  .stat-value {
+    font-size: 22px;
+  }
+
+  /* Mobile Specialty Cards */
   .exam-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .exam-card {
+    padding: 14px;
+    gap: 12px;
+    border-radius: var(--radius-md);
+  }
+
+  .exam-card:hover {
+    transform: none;
+  }
+
+  .exam-card-badges {
+    margin-bottom: 6px;
+  }
+
+  .exam-card-title {
+    font-size: 15.5px;
+    margin-bottom: 4px;
+  }
+
+  .exam-card-note {
+    font-size: 12.5px;
+    margin-bottom: 8px;
+  }
+
+  .exam-url-link {
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  .exam-card-actions {
+    gap: 7px;
+  }
+
+  .exam-card-actions .btn-sm {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+  }
+
+  .qr-tile {
+    width: 88px;
+    padding: 6px;
+    gap: 4px;
+    border-radius: 10px;
+  }
+
+  .qr-tile-img {
+    width: 72px;
+    height: 72px;
+  }
+
+  .qr-tile-label {
+    font-size: 10.5px;
+  }
+
+  /* Mobile Zoom Schedule Cards */
+  .zoom-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .zoom-card-left {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .zoom-time-box {
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    align-self: flex-start;
+  }
+
+  .zoom-time-start,
+  .zoom-time-end {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .zoom-time-end::before {
+    content: '– ';
+  }
+
+  .zoom-card-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 8px;
+  }
+
+  .zoom-card-actions .btn {
+    min-height: 38px;
+    justify-content: center;
+  }
+
+  /* Bottom-Sheet Modals on Phone */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-dialog,
+  .modal-dialog.modal-qr,
+  .modal-dialog.modal-import {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    animation: sheetSlideUp 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .modal-header {
+    position: relative;
+    padding: 20px 18px 14px;
+  }
+
+  .modal-header::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+
+  .modal-body {
+    padding: 16px 18px;
+  }
+
+  .modal-footer {
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+  }
+
+  .modal-footer .btn {
+    flex: 1;
+    min-height: 42px;
+  }
+
+  /* QR Lightbox Actions on Phone */
+  .qr-lightbox-frame {
+    padding: 14px;
+  }
+
+  .qr-lightbox-img {
+    width: min(68vw, 260px);
+    height: min(68vw, 260px);
+  }
+
+  .qr-lightbox-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .qr-lightbox-actions .btn-primary {
+    grid-column: span 2;
+    min-height: 44px;
+  }
+
+  .qr-lightbox-actions .btn {
+    min-height: 40px;
   }
 
   .form-grid {
@@ -2296,5 +2762,51 @@ textarea.form-control {
   .qr-config-box {
     flex-direction: column;
     text-align: center;
+  }
+
+  /* Admin Portal Mobile Refinements */
+  .admin-header {
+    padding: 10px 14px;
+    min-height: 58px;
+    gap: 10px;
+  }
+
+  .admin-header-title {
+    font-size: 15.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .admin-content {
+    padding: 14px 12px 36px;
+  }
+
+  .admin-sidebar {
+    width: min(82vw, 300px);
+  }
+
+  .admin-nav-item {
+    min-height: 44px;
+  }
+
+  .pagination-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .pagination-left {
+    justify-content: space-between;
+  }
+
+  .pagination-controls {
+    justify-content: center;
+  }
+
+  .pagination-btn {
+    min-width: 36px;
+    height: 36px;
   }
 }

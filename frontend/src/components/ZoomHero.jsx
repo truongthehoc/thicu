@@ -6,6 +6,7 @@ import { useToast } from './Toast';
 export function ZoomHero({ priorityData }) {
   const { showToast } = useToast();
   const [selectedId, setSelectedId] = useState(null);
+  const [mobileCollapsed, setMobileCollapsed] = useState(false);
 
   const sessions = priorityData?.sessions || [];
   const mode = priorityData?.mode || 'empty';
@@ -29,7 +30,7 @@ export function ZoomHero({ priorityData }) {
             </div>
             <h2 className="zoom-hero-title">Chưa có phòng Zoom nào được cấu hình</h2>
             <p className="zoom-hero-note">
-              Khi quản trị viên thêm lịch Zoom theo ngày, link phòng của ngày hôm nay sẽ tự động ưu tiên hiển thị tại đây.
+              Khi có lịch Zoom theo ngày, link phòng của ngày hôm nay sẽ tự động ưu tiên hiển thị tại đây.
             </p>
           </div>
           <div className="zoom-hero-actions">
@@ -55,39 +56,72 @@ export function ZoomHero({ priorityData }) {
   };
 
   return (
-    <div className="zoom-hero">
+    <div className={`zoom-hero${mobileCollapsed ? ' is-mobile-collapsed' : ''}`}>
       <div className="zoom-hero-top">
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="zoom-hero-meta">
-            <span className="hero-tag">{tagText}</span>
+            <span className="hero-tag hero-tag-live">
+              <span className="hero-live-dot" aria-hidden="true" />
+              {tagText}
+            </span>
             <span className="hero-tag">{getRelativeDateLabel(active.date)}</span>
             <span className="hero-tag">
               {active.startTime || '--:--'} – {active.endTime || '--:--'}
             </span>
+            <button
+              type="button"
+              className="zoom-mobile-toggle"
+              onClick={() => setMobileCollapsed((v) => !v)}
+              aria-expanded={!mobileCollapsed}
+            >
+              <span>{mobileCollapsed ? 'Chi tiết' : 'Thu gọn'}</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                style={{
+                  transform: mobileCollapsed ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 180ms ease',
+                }}
+              >
+                <polyline points="18 15 12 9 6 15" />
+              </svg>
+            </button>
           </div>
           <h2 className="zoom-hero-title">{active.title}</h2>
-          {active.note && <p className="zoom-hero-note">{active.note}</p>}
+          {active.note && <p className="zoom-hero-note zoom-collapsible">{active.note}</p>}
         </div>
 
         <div className="zoom-hero-actions">
-          <a href={active.url} target="_blank" rel="noopener noreferrer" className="btn btn-white">
-            Vào phòng Zoom
+          <a href={active.url} target="_blank" rel="noopener noreferrer" className="btn btn-white zoom-join-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polygon points="23 7 16 12 23 17 23 7" />
+              <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+            </svg>
+            <span>Vào phòng Zoom</span>
           </a>
-          <Link to="/zoom" className="btn btn-ghost-light">
+          <Link to="/zoom" className="btn btn-ghost-light zoom-schedule-btn">
             Lịch Zoom
           </Link>
         </div>
       </div>
 
-      <div className="zoom-hero-creds">
+      <div className="zoom-hero-creds zoom-collapsible">
         {active.meetingId && (
           <button
             type="button"
             className="cred-chip"
             onClick={() => handleCopy(active.meetingId, 'Đã sao chép Meeting ID')}
           >
-            <span className="cred-label">Meeting ID</span>
+            <span className="cred-label">ID</span>
             <span className="cred-value">{active.meetingId}</span>
+            <svg className="cred-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
           </button>
         )}
         {active.passcode && (
@@ -96,8 +130,12 @@ export function ZoomHero({ priorityData }) {
             className="cred-chip"
             onClick={() => handleCopy(active.passcode, 'Đã sao chép Passcode')}
           >
-            <span className="cred-label">Passcode</span>
+            <span className="cred-label">Pass</span>
             <span className="cred-value">{active.passcode}</span>
+            <svg className="cred-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
           </button>
         )}
         <button
@@ -110,7 +148,7 @@ export function ZoomHero({ priorityData }) {
       </div>
 
       {sessions.length > 1 && (
-        <div className="zoom-switcher">
+        <div className="zoom-switcher zoom-collapsible">
           <span className="zoom-switcher-label">{mode === 'upcoming' ? 'Các ca sắp tới:' : 'Ca hôm nay:'}</span>
           {sessions.map((z) => (
             <button
