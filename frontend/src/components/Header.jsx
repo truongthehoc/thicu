@@ -31,6 +31,9 @@ export function Header() {
             <NavLink to="/" end className={({ isActive }) => `nav-tab${isActive ? ' is-active' : ''}`}>
               <span>Tra cứu Thi</span>
             </NavLink>
+            <NavLink to="/danh-sach-thi" className={({ isActive }) => `nav-tab${isActive ? ' is-active' : ''}`}>
+              <span>Danh sách thi</span>
+            </NavLink>
             <NavLink to="/zoom" className={({ isActive }) => `nav-tab${isActive ? ' is-active' : ''}`}>
               <span>Lịch Zoom</span>
             </NavLink>
@@ -63,6 +66,18 @@ export function Header() {
             </svg>
           </span>
           <span className="mobile-tab-label">Tra cứu Thi</span>
+        </NavLink>
+
+        <NavLink to="/danh-sach-thi" className={({ isActive }) => `mobile-tab${isActive ? ' is-active' : ''}`}>
+          <span className="mobile-tab-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </span>
+          <span className="mobile-tab-label">Danh sách thi</span>
         </NavLink>
 
         <NavLink to="/zoom" className={({ isActive }) => `mobile-tab${isActive ? ' is-active' : ''}`}>

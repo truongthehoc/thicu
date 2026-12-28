@@ -19,6 +19,8 @@ import { SpecialtyFormModal } from '../components/SpecialtyFormModal';
 import { SpecialtyBulkModal } from '../components/SpecialtyBulkModal';
 import { ZoomFormModal } from '../components/ZoomFormModal';
 import { ImportModal } from '../components/ImportModal';
+import { CandidateFormModal } from '../components/CandidateFormModal';
+import { CandidateImportModal } from '../components/CandidateImportModal';
 import { PasswordModal } from '../components/PasswordModal';
 import { Pagination } from '../components/Pagination';
 import { SiteSettingsPanel } from '../components/SiteSettingsPanel';
@@ -39,6 +41,11 @@ const SECTION_META = {
     title: 'Lịch Zoom theo ngày',
     desc: 'Quản lý phòng Zoom giám sát thi và ghim ca ưu tiên hiển thị lên Dashboard.',
     cta: '+ Thêm link Zoom',
+  },
+  candidates: {
+    title: 'Danh sách thí sinh dự thi',
+    desc: 'Quản lý danh sách thí sinh theo ngày thi, tải template và upload hàng loạt từ Excel/CSV.',
+    cta: '+ Thêm thí sinh',
   },
   settings: {
     title: 'Cài đặt hệ thống',
@@ -68,6 +75,9 @@ export function AdminPortalPage() {
   const [specialties, setSpecialties] = useState([]);
   const [zooms, setZooms] = useState([]);
   const [zoomSummary, setZoomSummary] = useState({ total: 0, today: 0, upcoming: 0, past: 0 });
+  const [candidates, setCandidates] = useState([]);
+  const [candidateDates, setCandidateDates] = useState([]);
+  const [candidateSummary, setCandidateSummary] = useState({ total: 0, today: 0, upcoming: 0, past: 0, dateCount: 0 });
   const [loading, setLoading] = useState(true);
 
   const [examSearch, setExamSearch] = useState('');
@@ -84,6 +94,12 @@ export function AdminPortalPage() {
   const [zoomPage, setZoomPage] = useState(1);
   const [zoomPageSize, setZoomPageSize] = useState(10);
 
+  const [candSearch, setCandSearch] = useState('');
+  const [candDateFilter, setCandDateFilter] = useState('all');
+  const [candSpecFilter, setCandSpecFilter] = useState('all');
+  const [candPage, setCandPage] = useState(1);
+  const [candPageSize, setCandPageSize] = useState(20);
+
   // Modals
   const [qrExam, setQrExam] = useState(null);
   const [editingExam, setEditingExam] = useState(undefined); // undefined = closed, null = new, object = edit
@@ -91,22 +107,28 @@ export function AdminPortalPage() {
   const [editingSpecialty, setEditingSpecialty] = useState(undefined);
   const [showSpecBulk, setShowSpecBulk] = useState(false);
   const [editingZoom, setEditingZoom] = useState(undefined);
+  const [editingCandidate, setEditingCandidate] = useState(undefined);
+  const [showCandImport, setShowCandImport] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [examRes, specRes, zoomRes] = await Promise.all([
+      const [examRes, specRes, zoomRes, candRes] = await Promise.all([
         api.getExams(),
         api.getSpecialties(),
         api.getZooms({ today }),
+        api.getCandidates({ today }),
       ]);
       setExams(examRes.items || []);
       setExamGroups(examRes.groups || []);
       setSpecialties(specRes.items || []);
       setZooms(zoomRes.items || []);
       setZoomSummary(zoomRes.summary || { total: 0, today: 0, upcoming: 0, past: 0 });
+      setCandidates(candRes.items || []);
+      setCandidateDates(candRes.dates || []);
+      setCandidateSummary(candRes.summary || { total: 0, today: 0, upcoming: 0, past: 0, dateCount: 0 });
     } catch (err) {
       showToast(err.message || 'Không thể tải dữ liệu quản trị', 'error');
     } finally {
@@ -165,6 +187,43 @@ export function AdminPortalPage() {
   useEffect(() => {
     setZoomPage(1);
   }, [zoomStatus, zoomDate]);
+
+  useEffect(() => {
+    setCandPage(1);
+  }, [candSearch, candDateFilter, candSpecFilter]);
+
+  const candidateSpecialtyOptions = useMemo(() => {
+    const map = new Map();
+    candidates.forEach((c) => {
+      if (candDateFilter !== 'all' && c.examDate !== candDateFilter) return;
+      if (!c.specialtyName) return;
+      map.set(c.specialtyName, (map.get(c.specialtyName) || 0) + 1);
+    });
+    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b, 'vi'));
+  }, [candidates, candDateFilter]);
+
+  const filteredCandidates = useMemo(() => {
+    const q = candSearch.trim().toLowerCase();
+    return candidates.filter((c) => {
+      if (candDateFilter !== 'all' && c.examDate !== candDateFilter) return false;
+      if (candSpecFilter !== 'all' && c.specialtyName !== candSpecFilter) return false;
+      if (!q) return true;
+      return (
+        c.employeeCode.toLowerCase().includes(q) ||
+        c.fullName.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.department.toLowerCase().includes(q) ||
+        c.specialtyName.toLowerCase().includes(q) ||
+        c.examShift.toLowerCase().includes(q)
+      );
+    });
+  }, [candidates, candDateFilter, candSpecFilter, candSearch]);
+
+  const safeCandPage = Math.min(candPage, Math.max(1, Math.ceil(filteredCandidates.length / candPageSize)));
+  const pagedCandidates = useMemo(() => {
+    const start = (safeCandPage - 1) * candPageSize;
+    return filteredCandidates.slice(start, start + candPageSize);
+  }, [filteredCandidates, safeCandPage, candPageSize]);
 
   // Clamp pages if items are deleted on last page
   const safeExamPage = Math.min(examPage, Math.max(1, Math.ceil(filteredExams.length / examPageSize)));
@@ -233,7 +292,32 @@ export function AdminPortalPage() {
   const handlePrimaryAction = () => {
     if (tab === 'exams') openNewExam(null);
     else if (tab === 'specialties') setEditingSpecialty(null);
-    else setEditingZoom(null);
+    else if (tab === 'candidates') setEditingCandidate(null);
+    else if (tab === 'zooms') setEditingZoom(null);
+  };
+
+  const handleDeleteCandidate = async (cand) => {
+    if (!window.confirm(`Xóa thí sinh "${cand.fullName}" (${cand.employeeCode})?`)) return;
+    try {
+      await api.deleteCandidate(cand.id);
+      showToast('Đã xóa thí sinh', 'success');
+      loadAll();
+    } catch (err) {
+      showToast(err.message || 'Xóa thất bại', 'error');
+    }
+  };
+
+  const handleDeleteCandidatesByDate = async (date) => {
+    if (!date || date === 'all') return;
+    if (!window.confirm(`Xóa TOÀN BỘ danh sách thí sinh thi ngày ${formatDateVN(date)}?`)) return;
+    try {
+      const res = await api.deleteCandidatesByDate(date);
+      showToast(`Đã xóa ${res.deleted} thí sinh ngày ${formatDateVN(date)}`, 'success');
+      setCandDateFilter('all');
+      loadAll();
+    } catch (err) {
+      showToast(err.message || 'Xóa theo ngày thất bại', 'error');
+    }
   };
 
   const handleDeleteExam = async (exam) => {
@@ -379,6 +463,23 @@ export function AdminPortalPage() {
             </span>
             <span className="admin-nav-text">Danh mục Chuyên khoa</span>
             <span className="admin-nav-count">{specialties.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-nav-item${tab === 'candidates' ? ' is-active' : ''}`}
+            onClick={() => switchTab('candidates')}
+          >
+            <span className="admin-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </span>
+            <span className="admin-nav-text">Danh sách thí sinh</span>
+            <span className="admin-nav-count">{candidates.length}</span>
           </button>
 
           <button
@@ -801,6 +902,200 @@ export function AdminPortalPage() {
                 </div>
               )}
             </>
+          ) : tab === 'candidates' ? (
+            <>
+              <div className="stats-strip">
+                <div className="stat-card">
+                  <div className="stat-label">Tổng số thí sinh</div>
+                  <div className="stat-value">{candidateSummary.total}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Thi hôm nay ({formatDateVN(today)})</div>
+                  <div className="stat-value" style={{ color: 'var(--success)' }}>
+                    {candidateSummary.today}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Lịch sắp tới</div>
+                  <div className="stat-value" style={{ color: '#190072' }}>
+                    {candidateSummary.upcoming}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Số ngày thi</div>
+                  <div className="stat-value">{candidateSummary.dateCount}</div>
+                </div>
+              </div>
+
+              <div className="toolbar-card">
+                <div className="toolbar-row">
+                  <div className="search-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input
+                      type="search"
+                      className="search-input"
+                      placeholder="Tìm Mã NV, Họ tên, Email, Khoa/phòng, Chuyên khoa, Ca thi..."
+                      value={candSearch}
+                      onChange={(e) => setCandSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="toolbar-right">
+                    {candidateSpecialtyOptions.length > 0 && (
+                      <select
+                        className="form-control roster-filter-select"
+                        value={candSpecFilter}
+                        onChange={(e) => setCandSpecFilter(e.target.value)}
+                      >
+                        <option value="all">Tất cả chuyên khoa</option>
+                        {candidateSpecialtyOptions.map(([name, count]) => (
+                          <option key={name} value={name}>
+                            {name} ({count})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-sm"
+                      onClick={() => setShowCandImport(true)}
+                    >
+                      Import hàng loạt (Template)
+                    </button>
+                    {candDateFilter !== 'all' && (
+                      <button
+                        type="button"
+                        className="btn btn-danger-soft btn-sm"
+                        onClick={() => handleDeleteCandidatesByDate(candDateFilter)}
+                      >
+                        Xóa ngày {formatDateVN(candDateFilter)}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {candidateDates.length > 0 && (
+                  <div className="filter-chips">
+                    <button
+                      type="button"
+                      className={`chip${candDateFilter === 'all' ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setCandDateFilter('all');
+                        setCandSpecFilter('all');
+                      }}
+                    >
+                      Tất cả ngày ({candidates.length})
+                    </button>
+                    {candidateDates.map((d) => (
+                      <button
+                        key={d.date}
+                        type="button"
+                        className={`chip${candDateFilter === d.date ? ' is-active' : ''}`}
+                        onClick={() => {
+                          setCandDateFilter(d.date);
+                          setCandSpecFilter('all');
+                        }}
+                      >
+                        {d.date === today ? `Hôm nay • ${formatDateVN(d.date)}` : getRelativeDateLabel(d.date)} ({d.count})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {filteredCandidates.length === 0 ? (
+                <div className="empty-state">
+                  <h3>Chưa có danh sách thí sinh nào</h3>
+                  <p>Tải file template Excel (.csv) hoặc upload danh sách thí sinh hàng loạt theo ngày.</p>
+                  <div style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCandImport(true)}>
+                      Import hàng loạt (Template)
+                    </button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingCandidate(null)}>
+                      + Thêm thí sinh
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 52 }}>STT</th>
+                        <th style={{ width: 115 }}>Mã NV</th>
+                        <th>Họ tên</th>
+                        <th>Email</th>
+                        <th>Khoa/phòng</th>
+                        <th>Chuyên khoa đăng ký</th>
+                        <th style={{ width: 110 }}>Ngày thi</th>
+                        <th>Ca thi</th>
+                        <th style={{ width: 132 }}>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedCandidates.map((cand, idx) => (
+                        <tr key={cand.id}>
+                          <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                            {(safeCandPage - 1) * candPageSize + idx + 1}
+                          </td>
+                          <td>
+                            <span className="exam-code">{cand.employeeCode}</span>
+                          </td>
+                          <td>
+                            <div className="table-name">{cand.fullName}</div>
+                          </td>
+                          <td style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                            {cand.email || '—'}
+                          </td>
+                          <td>{cand.department || '—'}</td>
+                          <td>
+                            <span className="badge badge-group">{cand.specialtyName}</span>
+                          </td>
+                          <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                            {formatDateVN(cand.examDate)}
+                          </td>
+                          <td>
+                            {cand.examShift ? (
+                              <span className="badge badge-upcoming">{cand.examShift}</span>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)' }}>—</span>
+                            )}
+                          </td>
+                          <td>
+                            <div className="table-actions">
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => setEditingCandidate(cand)}
+                              >
+                                Sửa
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger-soft btn-sm"
+                                onClick={() => handleDeleteCandidate(cand)}
+                              >
+                                Xóa
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <Pagination
+                    totalItems={filteredCandidates.length}
+                    page={safeCandPage}
+                    pageSize={candPageSize}
+                    onPageChange={setCandPage}
+                    onPageSizeChange={setCandPageSize}
+                    itemLabel="thí sinh"
+                  />
+                </div>
+              )}
+            </>
           ) : (
             <>
               <div className="stats-strip">
@@ -999,6 +1294,24 @@ export function AdminPortalPage() {
           zoom={editingZoom}
           onClose={() => setEditingZoom(undefined)}
           onSaved={loadAll}
+        />
+      )}
+
+      {editingCandidate !== undefined && (
+        <CandidateFormModal
+          candidate={editingCandidate}
+          specialties={specialties}
+          onClose={() => setEditingCandidate(undefined)}
+          onSaved={loadAll}
+          onOpenBulkImport={() => setShowCandImport(true)}
+        />
+      )}
+
+      {showCandImport && (
+        <CandidateImportModal
+          specialties={specialties}
+          onClose={() => setShowCandImport(false)}
+          onImported={loadAll}
         />
       )}
 

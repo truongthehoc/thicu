@@ -78,6 +78,16 @@ export const api = {
     const qs = today ? `?today=${encodeURIComponent(today)}` : '';
     return request(`/api/zooms/priority${qs}`);
   },
+  getCandidates({ today, date = '', q = '', specialty = 'all', shift = 'all' } = {}) {
+    const params = new URLSearchParams();
+    if (today) params.set('today', today);
+    if (date) params.set('date', date);
+    if (q) params.set('q', q);
+    if (specialty && specialty !== 'all') params.set('specialty', specialty);
+    if (shift && shift !== 'all') params.set('shift', shift);
+    const qs = params.toString();
+    return request(`/api/candidates${qs ? `?${qs}` : ''}`);
+  },
 
   // Auth
   login(username, password) {
@@ -144,5 +154,29 @@ export const api = {
   },
   deleteZoom(id) {
     return request(`/api/zooms/${id}`, { method: 'DELETE', auth: true });
+  },
+
+  // Admin Candidates Roster
+  createCandidate(payload) {
+    return request('/api/candidates', { method: 'POST', auth: true, body: payload });
+  },
+  updateCandidate(id, payload) {
+    return request(`/api/candidates/${id}`, { method: 'PUT', auth: true, body: payload });
+  },
+  deleteCandidate(id) {
+    return request(`/api/candidates/${id}`, { method: 'DELETE', auth: true });
+  },
+  bulkImportCandidates(items, replaceDates = false) {
+    return request('/api/candidates/bulk', {
+      method: 'POST',
+      auth: true,
+      body: { items, replaceDates },
+    });
+  },
+  deleteCandidatesByDate(date) {
+    return request(`/api/candidates?date=${encodeURIComponent(date)}`, {
+      method: 'DELETE',
+      auth: true,
+    });
   },
 };

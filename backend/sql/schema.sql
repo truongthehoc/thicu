@@ -75,3 +75,20 @@ CREATE TABLE IF NOT EXISTS site_settings (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS exam_candidates (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  employee_code VARCHAR(64) NOT NULL,
+  full_name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) NULL,
+  department VARCHAR(255) NULL,
+  specialty_name VARCHAR(255) NOT NULL,
+  exam_date DATE NOT NULL,
+  exam_shift VARCHAR(120) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_candidates_date (exam_date),
+  KEY idx_candidates_emp (employee_code),
+  KEY idx_candidates_spec (specialty_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

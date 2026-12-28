@@ -5,6 +5,7 @@ import { ToastProvider } from './components/Toast';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { PublicDashboard } from './pages/PublicDashboard';
+import { PublicRosterPage } from './pages/PublicRosterPage';
 import { PublicZoomPage } from './pages/PublicZoomPage';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { AdminPortalPage } from './pages/AdminPortalPage';
@@ -34,6 +35,7 @@ function AppLayout() {
       <main className={`main-container${isDashboardHome ? ' is-dashboard-locked' : ''}`}>
         <Routes>
           <Route path="/" element={<PublicDashboard />} />
+          <Route path="/danh-sach-thi" element={<PublicRosterPage />} />
           <Route path="/zoom" element={<PublicZoomPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
