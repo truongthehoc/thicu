@@ -1460,30 +1460,174 @@ img {
 .stats-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 18px;
 }
 
 .stat-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
-  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #190072 0%, #3730a3 100%);
+  box-shadow: 0 8px 20px -6px rgba(25, 0, 114, 0.28);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: auto 100%;
+  opacity: 0.95;
+}
+
+.stat-card::after {
+  content: '';
+  position: absolute;
+  top: -36px;
+  right: -28px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+}
+
+/* Card 1: Royal Indigo (#190072) + Concentric Rings */
+.stats-strip .stat-card:nth-child(4n + 1) {
+  background: linear-gradient(135deg, #190072 0%, #3730a3 100%);
+  box-shadow: 0 8px 20px -6px rgba(25, 0, 114, 0.3);
+}
+.stats-strip .stat-card:nth-child(4n + 1)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 90' fill='none'%3E%3Cg stroke='%23ffffff' stroke-width='1.5' opacity='0.18'%3E%3Ccircle cx='118' cy='45' r='16'/%3E%3Ccircle cx='118' cy='45' r='30'/%3E%3Ccircle cx='118' cy='45' r='44'/%3E%3Ccircle cx='118' cy='45' r='58' opacity='0.6'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Card 2: Emerald Teal + Smooth Waves */
+.stats-strip .stat-card:nth-child(4n + 2) {
+  background: linear-gradient(135deg, #047857 0%, #10b981 100%);
+  box-shadow: 0 8px 20px -6px rgba(4, 120, 87, 0.3);
+}
+.stats-strip .stat-card:nth-child(4n + 2)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' fill='none'%3E%3Cg stroke='%23ffffff' stroke-width='1.8' opacity='0.2'%3E%3Cpath d='M40 24 C70 6, 98 42, 128 24 C144 14, 154 20, 166 26'/%3E%3Cpath d='M40 46 C70 28, 98 64, 128 46 C144 36, 154 42, 166 48'/%3E%3Cpath d='M52 68 C80 52, 108 82, 138 66 C150 60, 158 64, 166 68' opacity='0.7'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Card 3: Sapphire Ocean + Dot Matrix */
+.stats-strip .stat-card:nth-child(4n + 3) {
+  background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+  box-shadow: 0 8px 20px -6px rgba(29, 78, 216, 0.3);
+}
+.stats-strip .stat-card:nth-child(4n + 3)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 90' fill='none'%3E%3Cg fill='%23ffffff' opacity='0.22'%3E%3Ccircle cx='78' cy='18' r='2.4'/%3E%3Ccircle cx='96' cy='18' r='2.4'/%3E%3Ccircle cx='114' cy='18' r='2.4'/%3E%3Ccircle cx='132' cy='18' r='2.4'/%3E%3Ccircle cx='78' cy='36' r='2.4'/%3E%3Ccircle cx='96' cy='36' r='2.4'/%3E%3Ccircle cx='114' cy='36' r='2.4'/%3E%3Ccircle cx='132' cy='36' r='2.4'/%3E%3Ccircle cx='96' cy='54' r='2.4'/%3E%3Ccircle cx='114' cy='54' r='2.4'/%3E%3Ccircle cx='132' cy='54' r='2.4'/%3E%3Ccircle cx='114' cy='72' r='2.4'/%3E%3Ccircle cx='132' cy='72' r='2.4'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Card 4: Warm Amber Coral + Hexagon Honeycomb */
+.stats-strip .stat-card:nth-child(4n + 4) {
+  background: linear-gradient(135deg, #b45309 0%, #f59e0b 100%);
+  box-shadow: 0 8px 20px -6px rgba(180, 83, 9, 0.3);
+}
+.stats-strip .stat-card:nth-child(4n + 4)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 90' fill='none'%3E%3Cg stroke='%23ffffff' stroke-width='1.5' opacity='0.22'%3E%3Cpolygon points='92,6 108,15 108,33 92,42 76,33 76,15'/%3E%3Cpolygon points='124,6 140,15 140,33 124,42 108,33 108,15'/%3E%3Cpolygon points='108,33 124,42 124,60 108,69 92,60 92,42'/%3E%3Cpolygon points='76,33 92,42 92,60 76,69 60,60 60,42' opacity='0.6'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 .stat-label {
-  font-size: 12px;
+  position: relative;
+  z-index: 1;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--text-muted);
-  margin-bottom: 4px;
+  color: rgba(255, 255, 255, 0.86);
+  margin-bottom: 5px;
 }
 
 .stat-value {
-  font-size: 24px;
+  position: relative;
+  z-index: 1;
+  font-size: 27px;
   font-weight: 700;
-  color: var(--text);
+  color: #ffffff !important;
   letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+/* Custom dd/MM/yyyy Date Input */
+.date-input-vn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-width: 152px;
+}
+
+.toolbar-right .date-input-vn {
+  width: 162px;
+}
+
+.date-input-vn-text {
+  padding-right: 36px;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-input-vn-clear {
+  position: absolute;
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.date-input-vn-clear:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.date-input-vn-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.date-input-vn-btn:hover {
+  background: var(--surface-hover);
+  color: var(--primary);
+}
+
+.date-input-vn-native {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  right: 6px;
+  bottom: 0;
 }
 
 .empty-state {
@@ -3099,8 +3243,10 @@ textarea.form-control {
   }
 
   .roster-filter-select,
-  .roster-date-input {
-    flex: 1 1 130px;
+  .roster-date-input,
+  .toolbar-right .date-input-vn {
+    flex: 1 1 140px;
+    width: auto;
     max-width: 100%;
   }
 

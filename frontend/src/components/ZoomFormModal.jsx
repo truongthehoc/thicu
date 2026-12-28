@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { formatDateVN, getTodayISO } from '../utils/date';
+import { DateInputVN } from './DateInputVN';
 import { useToast } from './Toast';
 
 function countDaysInclusive(startISO, endISO) {
@@ -143,12 +144,10 @@ export function ZoomFormModal({ zoom, onClose, onSaved }) {
                   <label className="form-label" htmlFor="zoom-date">
                     Ngày diễn ra <span className="req">*</span>
                   </label>
-                  <input
+                  <DateInputVN
                     id="zoom-date"
-                    type="date"
-                    className="form-control"
                     value={date}
-                    onChange={(e) => setDate(e.target.value)}
+                    onChange={setDate}
                     required
                   />
                 </div>
@@ -158,12 +157,10 @@ export function ZoomFormModal({ zoom, onClose, onSaved }) {
                     <label className="form-label" htmlFor="zoom-date">
                       Từ ngày <span className="req">*</span>
                     </label>
-                    <input
+                    <DateInputVN
                       id="zoom-date"
-                      type="date"
-                      className="form-control"
                       value={date}
-                      onChange={(e) => handleStartDateChange(e.target.value)}
+                      onChange={handleStartDateChange}
                       required
                     />
                   </div>
@@ -172,13 +169,11 @@ export function ZoomFormModal({ zoom, onClose, onSaved }) {
                     <label className="form-label" htmlFor="zoom-end-date">
                       Đến ngày <span className="req">*</span>
                     </label>
-                    <input
+                    <DateInputVN
                       id="zoom-end-date"
-                      type="date"
-                      className="form-control"
                       value={endDate}
                       min={date}
-                      onChange={(e) => setEndDate(e.target.value)}
+                      onChange={setEndDate}
                       required
                     />
                   </div>

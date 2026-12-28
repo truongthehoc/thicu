@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api/client';
 import { getTodayISO } from '../utils/date';
+import { DateInputVN } from './DateInputVN';
 import { useToast } from './Toast';
 
 export function CandidateFormModal({
@@ -182,12 +183,10 @@ export function CandidateFormModal({
                 <label className="form-label" htmlFor="cand-date">
                   Ngày thi <span className="req">*</span>
                 </label>
-                <input
+                <DateInputVN
                   id="cand-date"
-                  type="date"
-                  className="form-control"
                   value={examDate}
-                  onChange={(e) => setExamDate(e.target.value)}
+                  onChange={setExamDate}
                   required
                 />
               </div>

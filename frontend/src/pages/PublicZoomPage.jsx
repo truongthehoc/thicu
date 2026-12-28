@@ -7,6 +7,7 @@ import {
   getTodayISO,
   getZoomStatus,
 } from '../utils/date';
+import { DateInputVN } from '../components/DateInputVN';
 import { useToast } from '../components/Toast';
 
 export function PublicZoomPage() {
@@ -115,19 +116,13 @@ export function PublicZoomPage() {
           </div>
 
           <div className="toolbar-right">
-            <input
-              type="date"
-              className="form-control"
-              style={{ width: 'auto', padding: '6px 10px', fontSize: 13 }}
+            <DateInputVN
+              className="form-control roster-date-input"
               value={filterDate}
-              onChange={(e) => setFilterDate(e.target.value)}
-              aria-label="Lọc theo ngày cụ thể"
+              onChange={setFilterDate}
+              ariaLabel="Lọc theo ngày cụ thể (dd/MM/yyyy)"
+              allowClear
             />
-            {filterDate && (
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setFilterDate('')}>
-                Bỏ lọc ngày
-              </button>
-            )}
           </div>
         </div>
       </div>

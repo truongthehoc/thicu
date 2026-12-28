@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatDateVN, getRelativeDateLabel, getTodayISO } from '../utils/date';
 import { getShiftBadgeStyle, getShiftRowStyle, getShiftTheme } from '../utils/shiftTheme';
+import { DateInputVN } from './DateInputVN';
 import { Pagination } from './Pagination';
 
 function pickDefaultDate(dates, today) {
@@ -165,12 +166,12 @@ export function CandidateRosterSection({
                 </select>
               )}
 
-              <input
-                type="date"
+              <DateInputVN
                 className="form-control roster-date-input"
                 value={selectedDate === 'all' ? '' : selectedDate}
-                onChange={(e) => handleSelectDate(e.target.value || 'all')}
-                aria-label="Chọn ngày thi"
+                onChange={(iso) => handleSelectDate(iso || 'all')}
+                ariaLabel="Chọn ngày thi (dd/MM/yyyy)"
+                allowClear
               />
             </div>
           </div>

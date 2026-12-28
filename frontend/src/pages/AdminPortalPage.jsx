@@ -22,6 +22,7 @@ import { ImportModal } from '../components/ImportModal';
 import { CandidateFormModal } from '../components/CandidateFormModal';
 import { CandidateImportModal } from '../components/CandidateImportModal';
 import { ShiftBadge } from '../components/CandidateRosterSection';
+import { DateInputVN } from '../components/DateInputVN';
 import { getShiftRowStyle } from '../utils/shiftTheme';
 import { PasswordModal } from '../components/PasswordModal';
 import { Pagination } from '../components/Pagination';
@@ -1145,18 +1146,13 @@ export function AdminPortalPage() {
                     ))}
                   </div>
                   <div className="toolbar-right">
-                    <input
-                      type="date"
-                      className="form-control"
-                      style={{ width: 'auto', padding: '6px 10px', fontSize: 13 }}
+                    <DateInputVN
+                      className="form-control roster-date-input"
                       value={zoomDate}
-                      onChange={(e) => setZoomDate(e.target.value)}
+                      onChange={setZoomDate}
+                      ariaLabel="Lọc lịch Zoom theo ngày (dd/MM/yyyy)"
+                      allowClear
                     />
-                    {zoomDate && (
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setZoomDate('')}>
-                        Bỏ lọc ngày
-                      </button>
-                    )}
                   </div>
                 </div>
               </div>

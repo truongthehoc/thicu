@@ -37,7 +37,7 @@ export function formatClockDateVN(dt = new Date()) {
   const day = String(dt.getDate()).padStart(2, '0');
   const month = String(dt.getMonth() + 1).padStart(2, '0');
   const year = dt.getFullYear();
-  return `${hh}:${mm}:${ss}. ${weekday}, ngày ${day} tháng ${month} năm ${year}`;
+  return `${hh}:${mm}:${ss}. ${weekday}, ${day}/${month}/${year}`;
 }
 
 export function formatShortClockDateVN(dt = new Date()) {
@@ -46,7 +46,8 @@ export function formatShortClockDateVN(dt = new Date()) {
   const ss = String(dt.getSeconds()).padStart(2, '0');
   const day = String(dt.getDate()).padStart(2, '0');
   const month = String(dt.getMonth() + 1).padStart(2, '0');
-  return `${hh}:${mm}:${ss} • ${day}/${month}`;
+  const year = dt.getFullYear();
+  return `${hh}:${mm}:${ss} • ${day}/${month}/${year}`;
 }
 
 export function getRelativeDateLabel(iso) {
