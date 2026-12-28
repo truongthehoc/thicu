@@ -5,10 +5,15 @@ import { requireAdmin } from '../middleware/auth.js';
 const router = Router();
 
 function getDefaultTodayISO() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value;
+  const m = parts.find((p) => p.type === 'month')?.value;
+  const d = parts.find((p) => p.type === 'day')?.value;
   return `${y}-${m}-${d}`;
 }
 
@@ -41,7 +46,7 @@ function formatZoomRow(row) {
   };
 }
 
-// Public: priority Zoom for Dashboard (Pinned -> Today -> Nearest Upcoming)
+// Public: priority Zoom for Dashboard (Today first -> Pinned upcoming -> Nearest upcoming)
 router.get('/priority', async (req, res, next) => {
   try {
     const today = isValidDateISO(req.query.today) ? req.query.today : getDefaultTodayISO();
@@ -51,18 +56,22 @@ router.get('/priority', async (req, res, next) => {
     const items = rows.map(formatZoomRow);
 
     const todayList = items.filter((z) => z.date === today);
-    const pinnedAny = items.find((z) => z.isPinned);
+    const pinnedUpcoming = items.find((z) => z.isPinned && z.date > today);
     const upcomingList = items.filter((z) => z.date > today);
 
     let mode = 'empty';
     let sessions = [];
 
-    if (pinnedAny) {
-      mode = 'pinned';
-      sessions = [pinnedAny, ...todayList.filter((z) => z.id !== pinnedAny.id)];
-    } else if (todayList.length > 0) {
+    if (todayList.length > 0) {
+      // Automatically prioritize today's Zoom sessions whenever today has Zoom link(s)
+      const pinnedToday = todayList.find((z) => z.isPinned);
       mode = 'today';
-      sessions = todayList;
+      sessions = pinnedToday
+        ? [pinnedToday, ...todayList.filter((z) => z.id !== pinnedToday.id)]
+        : todayList;
+    } else if (pinnedUpcoming) {
+      mode = 'pinned';
+      sessions = [pinnedUpcoming];
     } else if (upcomingList.length > 0) {
       mode = 'upcoming';
       const nextDate = upcomingList[0].date;

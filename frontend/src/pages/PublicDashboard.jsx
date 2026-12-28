@@ -13,6 +13,7 @@ export function PublicDashboard() {
   const [exams, setExams] = useState([]);
   const [groups, setGroups] = useState([]);
   const [priorityZoom, setPriorityZoom] = useState(null);
+  const [currentDay, setCurrentDay] = useState(() => getTodayISO());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -21,12 +22,11 @@ export function PublicDashboard() {
   const [layout, setLayout] = useState(() => localStorage.getItem('thicu_layout') || 'grid');
   const [qrExam, setQrExam] = useState(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (targetDay = currentDay) => {
     setLoading(true);
     setError('');
     try {
-      const today = getTodayISO();
-      const [examRes, zoomRes] = await Promise.all([api.getExams(), api.getPriorityZoom(today)]);
+      const [examRes, zoomRes] = await Promise.all([api.getExams(), api.getPriorityZoom(targetDay)]);
       setExams(examRes.items || []);
       setGroups(examRes.groups || []);
       setPriorityZoom(zoomRes);
@@ -35,11 +35,32 @@ export function PublicDashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentDay]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadData(currentDay);
+  }, [loadData, currentDay]);
+
+  // Automatically refresh Zoom banner when the calendar day rolls over
+  useEffect(() => {
+    const checkDateChange = () => {
+      const nowDay = getTodayISO();
+      if (nowDay !== currentDay) {
+        setCurrentDay(nowDay);
+      }
+    };
+    const timer = setInterval(checkDateChange, 60 * 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkDateChange();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [currentDay]);
 
   const filteredExams = useMemo(() => {
     const q = search.trim().toLowerCase();

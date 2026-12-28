@@ -43,10 +43,10 @@ export function ZoomHero({ priorityData }) {
   }
 
   const isToday = active.date === today;
-  const tagText = active.isPinned
-    ? 'Đang ghim ưu tiên'
-    : isToday
-      ? 'Link Zoom hôm nay'
+  const tagText = isToday
+    ? 'Link Zoom hôm nay'
+    : active.isPinned
+      ? 'Đang ghim ưu tiên'
       : 'Buổi Zoom sắp tới';
 
   const handleCopy = async (text, msg) => {
