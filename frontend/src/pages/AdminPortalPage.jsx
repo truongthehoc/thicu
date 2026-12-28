@@ -17,6 +17,7 @@ import { SpecialtyBulkModal } from '../components/SpecialtyBulkModal';
 import { ZoomFormModal } from '../components/ZoomFormModal';
 import { ImportModal } from '../components/ImportModal';
 import { PasswordModal } from '../components/PasswordModal';
+import { Pagination } from '../components/Pagination';
 import { useToast } from '../components/Toast';
 
 const SECTION_META = {
@@ -55,11 +56,17 @@ export function AdminPortalPage() {
 
   const [examSearch, setExamSearch] = useState('');
   const [examGroupFilter, setExamGroupFilter] = useState('all');
+  const [examPage, setExamPage] = useState(1);
+  const [examPageSize, setExamPageSize] = useState(10);
 
   const [specSearch, setSpecSearch] = useState('');
+  const [specPage, setSpecPage] = useState(1);
+  const [specPageSize, setSpecPageSize] = useState(10);
 
   const [zoomStatus, setZoomStatus] = useState('all');
   const [zoomDate, setZoomDate] = useState('');
+  const [zoomPage, setZoomPage] = useState(1);
+  const [zoomPageSize, setZoomPageSize] = useState(10);
 
   // Modals
   const [qrExam, setQrExam] = useState(null);
@@ -130,20 +137,58 @@ export function AdminPortalPage() {
     });
   }, [zooms, zoomDate, zoomStatus, today]);
 
+  // Reset pagination when search/filters change
+  useEffect(() => {
+    setExamPage(1);
+  }, [examSearch, examGroupFilter]);
+
+  useEffect(() => {
+    setSpecPage(1);
+  }, [specSearch]);
+
+  useEffect(() => {
+    setZoomPage(1);
+  }, [zoomStatus, zoomDate]);
+
+  // Clamp pages if items are deleted on last page
+  const safeExamPage = Math.min(examPage, Math.max(1, Math.ceil(filteredExams.length / examPageSize)));
+  const pagedExams = useMemo(() => {
+    const start = (safeExamPage - 1) * examPageSize;
+    return filteredExams.slice(start, start + examPageSize);
+  }, [filteredExams, safeExamPage, examPageSize]);
+
+  const safeSpecPage = Math.min(specPage, Math.max(1, Math.ceil(filteredSpecialties.length / specPageSize)));
+  const pagedSpecialties = useMemo(() => {
+    const start = (safeSpecPage - 1) * specPageSize;
+    return filteredSpecialties.slice(start, start + specPageSize);
+  }, [filteredSpecialties, safeSpecPage, specPageSize]);
+
+  const sortedFilteredZooms = useMemo(() => {
+    const rank = (d) => (d === today ? 0 : d > today ? 1 : 2);
+    return [...filteredZooms].sort((a, b) => {
+      const ra = rank(a.date);
+      const rb = rank(b.date);
+      if (ra !== rb) return ra - rb;
+      const dateCmp = ra === 2 ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date);
+      if (dateCmp !== 0) return dateCmp;
+      return (a.startTime || '').localeCompare(b.startTime || '');
+    });
+  }, [filteredZooms, today]);
+
+  const safeZoomPage = Math.min(zoomPage, Math.max(1, Math.ceil(sortedFilteredZooms.length / zoomPageSize)));
+  const pagedZooms = useMemo(() => {
+    const start = (safeZoomPage - 1) * zoomPageSize;
+    return sortedFilteredZooms.slice(start, start + zoomPageSize);
+  }, [sortedFilteredZooms, safeZoomPage, zoomPageSize]);
+
   const groupedZoomDates = useMemo(() => {
     const map = new Map();
-    filteredZooms.forEach((z) => {
+    pagedZooms.forEach((z) => {
       if (!map.has(z.date)) map.set(z.date, []);
       map.get(z.date).push(z);
     });
-    const rank = (d) => (d === today ? 0 : d > today ? 1 : 2);
-    return Array.from(map.entries()).sort(([a], [b]) => {
-      const ra = rank(a);
-      const rb = rank(b);
-      if (ra !== rb) return ra - rb;
-      return ra === 2 ? b.localeCompare(a) : a.localeCompare(b);
-    });
-  }, [filteredZooms, today]);
+    return Array.from(map.entries());
+  }, [pagedZooms]);
 
   if (checking) {
     return (
@@ -538,9 +583,11 @@ export function AdminPortalPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredExams.map((exam, idx) => (
+                      {pagedExams.map((exam, idx) => (
                         <tr key={exam.id}>
-                          <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
+                          <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                            {(safeExamPage - 1) * examPageSize + idx + 1}
+                          </td>
                           <td>
                             <div className="table-name">{exam.name}</div>
                             {exam.note && <div className="table-sub">{exam.note}</div>}
@@ -582,6 +629,14 @@ export function AdminPortalPage() {
                       ))}
                     </tbody>
                   </table>
+                  <Pagination
+                    totalItems={filteredExams.length}
+                    page={safeExamPage}
+                    pageSize={examPageSize}
+                    onPageChange={setExamPage}
+                    onPageSizeChange={setExamPageSize}
+                    itemLabel="link thi"
+                  />
                 </div>
               )}
             </>
@@ -656,9 +711,11 @@ export function AdminPortalPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredSpecialties.map((spec, idx) => (
+                      {pagedSpecialties.map((spec, idx) => (
                         <tr key={spec.id}>
-                          <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
+                          <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                            {(safeSpecPage - 1) * specPageSize + idx + 1}
+                          </td>
                           <td>
                             {spec.code ? (
                               <span className="exam-code">{spec.code}</span>
@@ -706,6 +763,14 @@ export function AdminPortalPage() {
                       ))}
                     </tbody>
                   </table>
+                  <Pagination
+                    totalItems={filteredSpecialties.length}
+                    page={safeSpecPage}
+                    pageSize={specPageSize}
+                    onPageChange={setSpecPage}
+                    onPageSizeChange={setSpecPageSize}
+                    itemLabel="chuyên khoa"
+                  />
                 </div>
               )}
             </>
@@ -778,76 +843,88 @@ export function AdminPortalPage() {
                   <p>Nhấn &quot;+ Thêm link Zoom&quot; để tạo lịch phòng thi.</p>
                 </div>
               ) : (
-                groupedZoomDates.map(([date, sessions]) => {
-                  const st = getZoomStatus(date, today);
-                  return (
-                    <div key={date} className="zoom-date-group">
-                      <div className="zoom-date-header">
-                        <h3 className="zoom-date-title">{getRelativeDateLabel(date)}</h3>
-                        {st === 'today' ? (
-                          <span className="badge badge-today">Ưu tiên hiển thị Dashboard</span>
-                        ) : st === 'upcoming' ? (
-                          <span className="badge badge-upcoming">Sắp tới</span>
-                        ) : (
-                          <span className="badge badge-past">Đã qua</span>
-                        )}
-                      </div>
-                      <div className="zoom-list">
-                        {sessions.map((z) => (
-                          <article
-                            key={z.id}
-                            className={`zoom-card${st === 'today' ? ' is-today' : ''}${z.isPinned ? ' is-pinned' : ''}`}
-                          >
-                            <div className="zoom-card-left">
-                              <div className="zoom-time-box">
-                                <div className="zoom-time-start">{z.startTime || '--:--'}</div>
-                                <div className="zoom-time-end">{z.endTime || '--:--'}</div>
-                              </div>
-                              <div className="zoom-card-info">
-                                <div className="zoom-card-title-row">
-                                  <h4 className="zoom-card-title">{z.title}</h4>
-                                  {z.isPinned && <span className="badge badge-pin">Đã ghim</span>}
+                <>
+                  {groupedZoomDates.map(([date, sessions]) => {
+                    const st = getZoomStatus(date, today);
+                    return (
+                      <div key={date} className="zoom-date-group">
+                        <div className="zoom-date-header">
+                          <h3 className="zoom-date-title">{getRelativeDateLabel(date)}</h3>
+                          {st === 'today' ? (
+                            <span className="badge badge-today">Ưu tiên hiển thị Dashboard</span>
+                          ) : st === 'upcoming' ? (
+                            <span className="badge badge-upcoming">Sắp tới</span>
+                          ) : (
+                            <span className="badge badge-past">Đã qua</span>
+                          )}
+                        </div>
+                        <div className="zoom-list">
+                          {sessions.map((z) => (
+                            <article
+                              key={z.id}
+                              className={`zoom-card${st === 'today' ? ' is-today' : ''}${z.isPinned ? ' is-pinned' : ''}`}
+                            >
+                              <div className="zoom-card-left">
+                                <div className="zoom-time-box">
+                                  <div className="zoom-time-start">{z.startTime || '--:--'}</div>
+                                  <div className="zoom-time-end">{z.endTime || '--:--'}</div>
                                 </div>
-                                {z.note && <p className="zoom-card-note">{z.note}</p>}
-                                <div className="zoom-creds-inline">
-                                  {z.meetingId && (
-                                    <span className="inline-cred-btn">
-                                      ID: <strong>{z.meetingId}</strong>
-                                    </span>
-                                  )}
-                                  {z.passcode && (
-                                    <span className="inline-cred-btn">
-                                      Pass: <strong>{z.passcode}</strong>
-                                    </span>
-                                  )}
+                                <div className="zoom-card-info">
+                                  <div className="zoom-card-title-row">
+                                    <h4 className="zoom-card-title">{z.title}</h4>
+                                    {z.isPinned && <span className="badge badge-pin">Đã ghim</span>}
+                                  </div>
+                                  {z.note && <p className="zoom-card-note">{z.note}</p>}
+                                  <div className="zoom-creds-inline">
+                                    {z.meetingId && (
+                                      <span className="inline-cred-btn">
+                                        ID: <strong>{z.meetingId}</strong>
+                                      </span>
+                                    )}
+                                    {z.passcode && (
+                                      <span className="inline-cred-btn">
+                                        Pass: <strong>{z.passcode}</strong>
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
 
-                            <div className="zoom-card-actions">
-                              <a href={z.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                                Mở Zoom
-                              </a>
-                              <button
-                                type="button"
-                                className={`btn ${z.isPinned ? 'btn-soft' : 'btn-outline'} btn-sm`}
-                                onClick={() => handleTogglePin(z)}
-                              >
-                                {z.isPinned ? 'Bỏ ghim' : 'Ghim'}
-                              </button>
-                              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingZoom(z)}>
-                                Sửa
-                              </button>
-                              <button type="button" className="btn btn-danger-soft btn-sm" onClick={() => handleDeleteZoom(z)}>
-                                Xóa
-                              </button>
-                            </div>
-                          </article>
-                        ))}
+                              <div className="zoom-card-actions">
+                                <a href={z.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                                  Mở Zoom
+                                </a>
+                                <button
+                                  type="button"
+                                  className={`btn ${z.isPinned ? 'btn-soft' : 'btn-outline'} btn-sm`}
+                                  onClick={() => handleTogglePin(z)}
+                                >
+                                  {z.isPinned ? 'Bỏ ghim' : 'Ghim'}
+                                </button>
+                                <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingZoom(z)}>
+                                  Sửa
+                                </button>
+                                <button type="button" className="btn btn-danger-soft btn-sm" onClick={() => handleDeleteZoom(z)}>
+                                  Xóa
+                                </button>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                  <div className="pagination-card">
+                    <Pagination
+                      totalItems={sortedFilteredZooms.length}
+                      page={safeZoomPage}
+                      pageSize={zoomPageSize}
+                      onPageChange={setZoomPage}
+                      onPageSizeChange={setZoomPageSize}
+                      itemLabel="buổi Zoom"
+                    />
+                  </div>
+                </>
               )}
             </>
           )}
