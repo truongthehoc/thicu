@@ -32,38 +32,40 @@ export function PublicRosterPage() {
   }, [loadRoster]);
 
   return (
-    <section aria-labelledby="public-roster-heading">
-      <div className="section-header">
-        <div>
-          <h1 className="page-title" id="public-roster-heading">
-            Danh sách thí sinh dự thi theo ngày
-          </h1>
-          <p className="page-desc">
-            Tra cứu nhanh lịch thi cá nhân theo Mã nhân viên, Họ tên, Khoa/phòng, Chuyên khoa đăng ký hoặc Ngày thi.
-          </p>
+    <section className="public-roster-page" aria-labelledby="public-roster-heading">
+      <div className="dashboard-fixed-top">
+        <div className="section-header">
+          <div>
+            <h1 className="page-title" id="public-roster-heading">
+              Danh sách thí sinh dự thi theo ngày
+            </h1>
+            <p className="page-desc">
+              Tra cứu nhanh lịch thi cá nhân theo Mã nhân viên, Họ tên, Khoa/phòng, Chuyên khoa đăng ký hoặc Ngày thi.
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div className="stats-strip">
-        <div className="stat-card">
-          <div className="stat-label">Tổng số thí sinh</div>
-          <div className="stat-value">{summary.total}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Thi hôm nay ({formatDateVN(today)})</div>
-          <div className="stat-value" style={{ color: 'var(--success)' }}>
-            {summary.today}
+        <div className="stats-strip roster-stats-strip">
+          <div className="stat-card">
+            <div className="stat-label">Tổng số thí sinh</div>
+            <div className="stat-value">{summary.total}</div>
           </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Lịch sắp tới</div>
-          <div className="stat-value" style={{ color: '#190072' }}>
-            {summary.upcoming}
+          <div className="stat-card">
+            <div className="stat-label">Thi hôm nay ({formatDateVN(today)})</div>
+            <div className="stat-value" style={{ color: 'var(--success)' }}>
+              {summary.today}
+            </div>
           </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Số ngày thi</div>
-          <div className="stat-value">{summary.dateCount}</div>
+          <div className="stat-card">
+            <div className="stat-label">Lịch sắp tới</div>
+            <div className="stat-value" style={{ color: '#190072' }}>
+              {summary.upcoming}
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Số ngày thi</div>
+            <div className="stat-value">{summary.dateCount}</div>
+          </div>
         </div>
       </div>
 

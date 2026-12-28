@@ -26,13 +26,14 @@ function AppLayout() {
     );
   }
 
-  const isDashboardHome = location.pathname === '/';
+  const isLockedPublicPage =
+    location.pathname === '/' || location.pathname === '/danh-sach-thi';
 
-  // Public site (/ and /zoom) — always shows Copyright footer
+  // Public site (/ , /danh-sach-thi, /zoom) — always shows Copyright footer
   return (
-    <div className={`public-layout${isDashboardHome ? ' is-dashboard-home' : ''}`}>
+    <div className={`public-layout${isLockedPublicPage ? ' is-dashboard-home' : ''}`}>
       <Header />
-      <main className={`main-container${isDashboardHome ? ' is-dashboard-locked' : ''}`}>
+      <main className={`main-container${isLockedPublicPage ? ' is-dashboard-locked' : ''}`}>
         <Routes>
           <Route path="/" element={<PublicDashboard />} />
           <Route path="/danh-sach-thi" element={<PublicRosterPage />} />
@@ -40,7 +41,7 @@ function AppLayout() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <Footer compact={isDashboardHome} />
+      <Footer compact={isLockedPublicPage} />
     </div>
   );
 }

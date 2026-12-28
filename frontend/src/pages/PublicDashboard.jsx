@@ -244,7 +244,7 @@ export function PublicDashboard() {
         )}
       </div>
 
-      <div className="exam-list-scroll">
+      <div className={activeTab === 'roster' ? 'dashboard-roster-host' : 'exam-list-scroll'}>
         {activeTab === 'roster' ? (
           <CandidateRosterSection
             candidates={candidates}

@@ -21,6 +21,7 @@ import { ZoomFormModal } from '../components/ZoomFormModal';
 import { ImportModal } from '../components/ImportModal';
 import { CandidateFormModal } from '../components/CandidateFormModal';
 import { CandidateImportModal } from '../components/CandidateImportModal';
+import { ShiftBadge } from '../components/CandidateRosterSection';
 import { PasswordModal } from '../components/PasswordModal';
 import { Pagination } from '../components/Pagination';
 import { SiteSettingsPanel } from '../components/SiteSettingsPanel';
@@ -1057,11 +1058,7 @@ export function AdminPortalPage() {
                             {formatDateVN(cand.examDate)}
                           </td>
                           <td>
-                            {cand.examShift ? (
-                              <span className="badge badge-upcoming">{cand.examShift}</span>
-                            ) : (
-                              <span style={{ color: 'var(--text-muted)' }}>—</span>
-                            )}
+                            <ShiftBadge shift={cand.examShift} />
                           </td>
                           <td>
                             <div className="table-actions">
