@@ -15,8 +15,23 @@ CREATE TABLE IF NOT EXISTS admins (
   UNIQUE KEY uq_admins_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS specialties (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  code VARCHAR(50) NULL,
+  name VARCHAR(255) NOT NULL,
+  group_name VARCHAR(120) NULL,
+  default_note VARCHAR(500) NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_specialties_name (name),
+  KEY idx_specialties_group (group_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS exams (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  specialty_id INT UNSIGNED NULL,
   code VARCHAR(50) NULL,
   name VARCHAR(255) NOT NULL,
   group_name VARCHAR(120) NULL,
@@ -28,6 +43,7 @@ CREATE TABLE IF NOT EXISTS exams (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  KEY idx_exams_specialty (specialty_id),
   KEY idx_exams_group (group_name),
   KEY idx_exams_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

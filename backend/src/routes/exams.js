@@ -60,6 +60,7 @@ function removeUploadedFile(qrImageUrl) {
 function formatExamRow(row) {
   return {
     id: row.id,
+    specialtyId: row.specialty_id || null,
     code: row.code || '',
     name: row.name,
     groupName: row.group_name || '',
@@ -70,6 +71,38 @@ function formatExamRow(row) {
     sortOrder: row.sort_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+async function resolveSpecialtyFields(body) {
+  const rawSpecId = Number(body?.specialtyId);
+  if (Number.isInteger(rawSpecId) && rawSpecId > 0) {
+    const [specRows] = await pool.query(
+      'SELECT id, code, name, group_name, default_note FROM specialties WHERE id = ? LIMIT 1',
+      [rawSpecId]
+    );
+    if (specRows.length === 0) {
+      const err = new Error('Chuyên khoa đã chọn không còn tồn tại trong danh mục.');
+      err.status = 400;
+      throw err;
+    }
+    const spec = specRows[0];
+    const customNote = String(body?.note ?? '').trim();
+    return {
+      specialtyId: spec.id,
+      name: spec.name,
+      code: spec.code || null,
+      groupName: spec.group_name || null,
+      note: customNote || spec.default_note || null,
+    };
+  }
+
+  return {
+    specialtyId: null,
+    name: String(body?.name || '').trim(),
+    code: String(body?.code || '').trim() || null,
+    groupName: String(body?.groupName || '').trim() || null,
+    note: String(body?.note || '').trim() || null,
   };
 }
 
@@ -115,28 +148,34 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// Admin: create specialty
+// Admin: create exam link
 router.post('/', requireAdmin, upload.single('qrFile'), async (req, res, next) => {
   try {
-    const name = String(req.body?.name || '').trim();
-    const code = String(req.body?.code || '').trim() || null;
-    const groupName = String(req.body?.groupName || '').trim() || null;
+    const resolved = await resolveSpecialtyFields(req.body);
     const url = normalizeUrl(req.body?.url);
-    const note = String(req.body?.note || '').trim() || null;
     const requestedMode = req.body?.qrMode === 'upload' ? 'upload' : 'auto';
 
-    if (!name || !url) {
+    if (!resolved.name || !url) {
       if (req.file) removeUploadedFile(`/uploads/${req.file.filename}`);
-      return res.status(400).json({ message: 'Vui lòng nhập tên chuyên khoa và đường dẫn hợp lệ.' });
+      return res.status(400).json({ message: 'Vui lòng chọn chuyên khoa và nhập đường dẫn thi hợp lệ.' });
     }
 
     const qrImageUrl = requestedMode === 'upload' && req.file ? `/uploads/${req.file.filename}` : null;
     const qrMode = qrImageUrl ? 'upload' : 'auto';
 
     const [result] = await pool.query(
-      `INSERT INTO exams (code, name, group_name, url, note, qr_mode, qr_image_url)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [code, name, groupName, url, note, qrMode, qrImageUrl]
+      `INSERT INTO exams (specialty_id, code, name, group_name, url, note, qr_mode, qr_image_url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        resolved.specialtyId,
+        resolved.code,
+        resolved.name,
+        resolved.groupName,
+        url,
+        resolved.note,
+        qrMode,
+        qrImageUrl,
+      ]
     );
 
     const [rows] = await pool.query('SELECT * FROM exams WHERE id = ?', [result.insertId]);
@@ -204,17 +243,13 @@ router.put('/:id', requireAdmin, upload.single('qrFile'), async (req, res, next)
       return res.status(404).json({ message: 'Không tìm thấy chuyên khoa.' });
     }
     const existing = existingRows[0];
-
-    const name = String(req.body?.name || '').trim();
-    const code = String(req.body?.code || '').trim() || null;
-    const groupName = String(req.body?.groupName || '').trim() || null;
+    const resolved = await resolveSpecialtyFields(req.body);
     const url = normalizeUrl(req.body?.url);
-    const note = String(req.body?.note || '').trim() || null;
     const requestedMode = req.body?.qrMode === 'upload' ? 'upload' : 'auto';
 
-    if (!name || !url) {
+    if (!resolved.name || !url) {
       if (req.file) removeUploadedFile(`/uploads/${req.file.filename}`);
-      return res.status(400).json({ message: 'Vui lòng nhập tên chuyên khoa và đường dẫn hợp lệ.' });
+      return res.status(400).json({ message: 'Vui lòng chọn chuyên khoa và nhập đường dẫn thi hợp lệ.' });
     }
 
     let nextQrMode = 'auto';
@@ -235,9 +270,19 @@ router.put('/:id', requireAdmin, upload.single('qrFile'), async (req, res, next)
 
     await pool.query(
       `UPDATE exams
-       SET code = ?, name = ?, group_name = ?, url = ?, note = ?, qr_mode = ?, qr_image_url = ?
+       SET specialty_id = ?, code = ?, name = ?, group_name = ?, url = ?, note = ?, qr_mode = ?, qr_image_url = ?
        WHERE id = ?`,
-      [code, name, groupName, url, note, nextQrMode, nextQrImageUrl, id]
+      [
+        resolved.specialtyId,
+        resolved.code,
+        resolved.name,
+        resolved.groupName,
+        url,
+        resolved.note,
+        nextQrMode,
+        nextQrImageUrl,
+        id,
+      ]
     );
 
     const [updatedRows] = await pool.query('SELECT * FROM exams WHERE id = ?', [id]);

@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { ensureDatabaseAndTables, pool, seedInitialData } from './config/db.js';
 import authRoutes from './routes/auth.js';
+import specialtyRoutes from './routes/specialties.js';
 import examRoutes from './routes/exams.js';
 import zoomRoutes from './routes/zooms.js';
 
@@ -45,6 +46,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/specialties', specialtyRoutes);
 app.use('/api/exams', examRoutes);
 app.use('/api/zooms', zoomRoutes);
 

@@ -1,20 +1,41 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
 import {
   formatDateVN,
   getRelativeDateLabel,
   getTodayISO,
+  getWeekdayVN,
   getZoomStatus,
 } from '../utils/date';
 import { QRImage } from '../components/QRImage';
 import { QRLightbox } from '../components/QRLightbox';
 import { ExamFormModal } from '../components/ExamFormModal';
+import { SpecialtyFormModal } from '../components/SpecialtyFormModal';
+import { SpecialtyBulkModal } from '../components/SpecialtyBulkModal';
 import { ZoomFormModal } from '../components/ZoomFormModal';
 import { ImportModal } from '../components/ImportModal';
 import { PasswordModal } from '../components/PasswordModal';
 import { useToast } from '../components/Toast';
+
+const SECTION_META = {
+  exams: {
+    title: 'Quản lý Link thi & Mã QR',
+    desc: 'Chọn chuyên khoa có sẵn trong danh mục, dán đường dẫn thi và đính kèm mã QR nếu có.',
+    cta: '+ Thêm link thi',
+  },
+  specialties: {
+    title: 'Danh mục Chuyên khoa',
+    desc: 'Thiết lập sẵn danh sách chuyên khoa để khi thêm link thi chỉ cần chọn nhanh.',
+    cta: '+ Thêm chuyên khoa',
+  },
+  zooms: {
+    title: 'Lịch Zoom theo ngày',
+    desc: 'Quản lý phòng Zoom giám sát thi và ghim ca ưu tiên hiển thị lên Dashboard.',
+    cta: '+ Thêm link Zoom',
+  },
+};
 
 export function AdminPortalPage() {
   const { isAuthenticated, checking, admin, logout } = useAuth();
@@ -22,19 +43,32 @@ export function AdminPortalPage() {
   const navigate = useNavigate();
   const today = getTodayISO();
 
-  const [tab, setTab] = useState('exams'); // 'exams' | 'zooms'
+  const [tab, setTab] = useState('exams'); // 'exams' | 'specialties' | 'zooms'
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
   const [exams, setExams] = useState([]);
-  const [groups, setGroups] = useState([]);
+  const [examGroups, setExamGroups] = useState([]);
+  const [specialties, setSpecialties] = useState([]);
+  const [specialtyGroups, setSpecialtyGroups] = useState([]);
   const [zooms, setZooms] = useState([]);
   const [zoomSummary, setZoomSummary] = useState({ total: 0, today: 0, upcoming: 0, past: 0 });
   const [loading, setLoading] = useState(true);
 
   const [examSearch, setExamSearch] = useState('');
+  const [examGroupFilter, setExamGroupFilter] = useState('all');
+
+  const [specSearch, setSpecSearch] = useState('');
+  const [specGroupFilter, setSpecGroupFilter] = useState('all');
+
   const [zoomStatus, setZoomStatus] = useState('all');
   const [zoomDate, setZoomDate] = useState('');
 
+  // Modals
   const [qrExam, setQrExam] = useState(null);
   const [editingExam, setEditingExam] = useState(undefined); // undefined = closed, null = new, object = edit
+  const [preselectSpecId, setPreselectSpecId] = useState(null);
+  const [editingSpecialty, setEditingSpecialty] = useState(undefined);
+  const [showSpecBulk, setShowSpecBulk] = useState(false);
   const [editingZoom, setEditingZoom] = useState(undefined);
   const [showImport, setShowImport] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -42,12 +76,15 @@ export function AdminPortalPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [examRes, zoomRes] = await Promise.all([
+      const [examRes, specRes, zoomRes] = await Promise.all([
         api.getExams(),
+        api.getSpecialties(),
         api.getZooms({ today }),
       ]);
       setExams(examRes.items || []);
-      setGroups(examRes.groups || []);
+      setExamGroups(examRes.groups || []);
+      setSpecialties(specRes.items || []);
+      setSpecialtyGroups(specRes.groups || []);
       setZooms(zoomRes.items || []);
       setZoomSummary(zoomRes.summary || { total: 0, today: 0, upcoming: 0, past: 0 });
     } catch (err) {
@@ -65,15 +102,32 @@ export function AdminPortalPage() {
 
   const filteredExams = useMemo(() => {
     const q = examSearch.trim().toLowerCase();
-    if (!q) return exams;
-    return exams.filter(
-      (e) =>
+    return exams.filter((e) => {
+      if (examGroupFilter !== 'all' && e.groupName !== examGroupFilter) return false;
+      if (!q) return true;
+      return (
         e.name.toLowerCase().includes(q) ||
         e.code.toLowerCase().includes(q) ||
         e.groupName.toLowerCase().includes(q) ||
-        e.url.toLowerCase().includes(q)
-    );
-  }, [exams, examSearch]);
+        e.url.toLowerCase().includes(q) ||
+        e.note.toLowerCase().includes(q)
+      );
+    });
+  }, [exams, examSearch, examGroupFilter]);
+
+  const filteredSpecialties = useMemo(() => {
+    const q = specSearch.trim().toLowerCase();
+    return specialties.filter((s) => {
+      if (specGroupFilter !== 'all' && s.groupName !== specGroupFilter) return false;
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q) ||
+        s.groupName.toLowerCase().includes(q) ||
+        s.defaultNote.toLowerCase().includes(q)
+      );
+    });
+  }, [specialties, specSearch, specGroupFilter]);
 
   const filteredZooms = useMemo(() => {
     return zooms.filter((z) => {
@@ -100,8 +154,10 @@ export function AdminPortalPage() {
 
   if (checking) {
     return (
-      <div className="empty-state">
-        <p style={{ margin: 0 }}>Đang kiểm tra phiên đăng nhập...</p>
+      <div className="admin-loading-screen">
+        <div className="empty-state">
+          <p style={{ margin: 0 }}>Đang kiểm tra phiên đăng nhập...</p>
+        </div>
       </div>
     );
   }
@@ -110,11 +166,42 @@ export function AdminPortalPage() {
     return <Navigate to="/admin/login" replace />;
   }
 
+  const switchTab = (nextTab) => {
+    setTab(nextTab);
+    setSidebarOpen(false);
+  };
+
+  const openNewExam = (specId = null) => {
+    setPreselectSpecId(specId);
+    setEditingExam(null);
+  };
+
+  const handlePrimaryAction = () => {
+    if (tab === 'exams') openNewExam(null);
+    else if (tab === 'specialties') setEditingSpecialty(null);
+    else setEditingZoom(null);
+  };
+
   const handleDeleteExam = async (exam) => {
-    if (!window.confirm(`Xóa chuyên khoa "${exam.name}"?`)) return;
+    if (!window.confirm(`Xóa link thi của "${exam.name}"?`)) return;
     try {
       await api.deleteExam(exam.id);
-      showToast('Đã xóa chuyên khoa', 'success');
+      showToast('Đã xóa link thi', 'success');
+      loadAll();
+    } catch (err) {
+      showToast(err.message || 'Xóa thất bại', 'error');
+    }
+  };
+
+  const handleDeleteSpecialty = async (spec) => {
+    const extra =
+      spec.examCount > 0
+        ? `\nLưu ý: ${spec.examCount} link thi đang dùng chuyên khoa này vẫn sẽ được giữ nguyên.`
+        : '';
+    if (!window.confirm(`Xóa "${spec.name}" khỏi Danh mục chuyên khoa?${extra}`)) return;
+    try {
+      await api.deleteSpecialty(spec.id);
+      showToast('Đã xóa chuyên khoa khỏi danh mục', 'success');
       loadAll();
     } catch (err) {
       showToast(err.message || 'Xóa thất bại', 'error');
@@ -146,7 +233,7 @@ export function AdminPortalPage() {
   };
 
   const handleExportJSON = () => {
-    const data = { exportedAt: new Date().toISOString(), exams, zooms };
+    const data = { exportedAt: new Date().toISOString(), specialties, exams, zooms };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -164,335 +251,677 @@ export function AdminPortalPage() {
   };
 
   const uploadedQRCount = exams.filter((e) => e.qrMode === 'upload' && e.qrImageUrl).length;
+  const specWithExamCount = specialties.filter((s) => s.examCount > 0).length;
+  const currentMeta = SECTION_META[tab];
+  const adminInitials = (admin?.fullName || admin?.username || 'A')
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
 
   return (
-    <section aria-labelledby="admin-heading">
-      <div className="admin-topbar">
-        <div>
-          <h1 className="page-title" id="admin-heading" style={{ fontSize: 20 }}>
-            Trang Quản trị nội dung
-          </h1>
-          <p className="page-desc" style={{ marginTop: 2 }}>
-            Đang đăng nhập: <strong>{admin?.fullName || admin?.username}</strong> ({admin?.username})
-          </p>
-        </div>
+    <div className="admin-shell">
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="admin-sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
-        <div className="admin-subtabs" role="tablist">
+      {/* Left Sidebar */}
+      <aside className={`admin-sidebar${sidebarOpen ? ' is-open' : ''}`} aria-label="Menu quản trị">
+        <div className="admin-sidebar-brand">
+          <Link to="/" className="brand">
+            <div className="brand-mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                <path d="M9 8h6" />
+                <path d="M9 12h4" />
+              </svg>
+            </div>
+            <div>
+              <div className="brand-title">Cổng Thi &amp; Zoom</div>
+              <div className="brand-subtitle">Bảng điều khiển Admin</div>
+            </div>
+          </Link>
           <button
             type="button"
-            className={`nav-tab${tab === 'exams' ? ' is-active' : ''}`}
-            onClick={() => setTab('exams')}
+            className="admin-sidebar-close"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Đóng menu"
           >
-            Chuyên khoa ({exams.length})
-          </button>
-          <button
-            type="button"
-            className={`nav-tab${tab === 'zooms' ? ' is-active' : ''}`}
-            onClick={() => setTab('zooms')}
-          >
-            Lịch Zoom ({zooms.length})
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
 
-        <div className="header-actions">
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowPasswordModal(true)}>
-            Đổi mật khẩu
+        <nav className="admin-nav">
+          <div className="admin-nav-label">Quản lý nội dung</div>
+
+          <button
+            type="button"
+            className={`admin-nav-item${tab === 'exams' ? ' is-active' : ''}`}
+            onClick={() => switchTab('exams')}
+          >
+            <span className="admin-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </svg>
+            </span>
+            <span className="admin-nav-text">Link thi &amp; Mã QR</span>
+            <span className="admin-nav-count">{exams.length}</span>
           </button>
-          <button type="button" className="btn btn-danger-soft btn-sm" onClick={handleLogout}>
+
+          <button
+            type="button"
+            className={`admin-nav-item${tab === 'specialties' ? ' is-active' : ''}`}
+            onClick={() => switchTab('specialties')}
+          >
+            <span className="admin-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
+            </span>
+            <span className="admin-nav-text">Danh mục Chuyên khoa</span>
+            <span className="admin-nav-count">{specialties.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-nav-item${tab === 'zooms' ? ' is-active' : ''}`}
+            onClick={() => switchTab('zooms')}
+          >
+            <span className="admin-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="23 7 16 12 23 17 23 7" />
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+              </svg>
+            </span>
+            <span className="admin-nav-text">Lịch Zoom theo ngày</span>
+            <span className="admin-nav-count">{zooms.length}</span>
+          </button>
+
+          <div className="admin-nav-divider" />
+          <div className="admin-nav-label">Hệ thống</div>
+
+          <Link to="/" className="admin-nav-item" onClick={() => setSidebarOpen(false)}>
+            <span className="admin-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </svg>
+            </span>
+            <span className="admin-nav-text">Trang tra cứu thí sinh</span>
+          </Link>
+
+          <button
+            type="button"
+            className="admin-nav-item"
+            onClick={() => {
+              setSidebarOpen(false);
+              setShowPasswordModal(true);
+            }}
+          >
+            <span className="admin-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </span>
+            <span className="admin-nav-text">Đổi mật khẩu</span>
+          </button>
+        </nav>
+
+        <div className="admin-sidebar-footer">
+          <div className="admin-user-card">
+            <div className="admin-avatar">{adminInitials || 'AD'}</div>
+            <div className="admin-user-meta">
+              <div className="admin-user-name">{admin?.fullName || admin?.username}</div>
+              <div className="admin-user-role">@{admin?.username}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-danger-soft btn-sm"
+            style={{ width: '100%', justifyContent: 'center' }}
+            onClick={handleLogout}
+          >
             Đăng xuất
           </button>
         </div>
-      </div>
+      </aside>
 
-      {loading ? (
-        <div className="empty-state">
-          <p style={{ margin: 0 }}>Đang tải dữ liệu từ MySQL...</p>
-        </div>
-      ) : tab === 'exams' ? (
-        <>
-          <div className="section-header">
-            <div>
-              <h2 className="page-title" style={{ fontSize: 18 }}>
-                Quản lý danh sách chuyên khoa &amp; mã QR
-              </h2>
-            </div>
-            <div className="header-actions">
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowImport(true)}>
-                Nhập nhanh
-              </button>
-              <button type="button" className="btn btn-outline btn-sm" onClick={handleExportJSON}>
-                Xuất JSON
-              </button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditingExam(null)}>
-                + Thêm chuyên khoa
-              </button>
+      {/* Main Column */}
+      <div className="admin-main">
+        {/* Sticky Top Header */}
+        <header className="admin-header">
+          <div className="admin-header-left">
+            <button
+              type="button"
+              className="admin-menu-btn"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Mở menu quản trị"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div className="admin-header-titles">
+              <h1 className="admin-header-title">{currentMeta.title}</h1>
+              <p className="admin-header-desc">{currentMeta.desc}</p>
             </div>
           </div>
 
-          <div className="stats-strip">
-            <div className="stat-card">
-              <div className="stat-label">Tổng số chuyên khoa</div>
-              <div className="stat-value">{exams.length}</div>
+          <div className="admin-header-right">
+            <div className="header-date admin-header-date" aria-label="Ngày hôm nay">
+              <span>{`${getWeekdayVN(today)}, ${formatDateVN(today)}`}</span>
             </div>
-            <div className="stat-card">
-              <div className="stat-label">Số nhóm</div>
-              <div className="stat-value">{groups.length}</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-label">QR tự động tạo</div>
-              <div className="stat-value" style={{ color: 'var(--primary)' }}>
-                {exams.length - uploadedQRCount}
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-label">Ảnh QR tải lên</div>
-              <div className="stat-value" style={{ color: 'var(--success)' }}>
-                {uploadedQRCount}
-              </div>
-            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={handlePrimaryAction}
+            >
+              {currentMeta.cta}
+            </button>
           </div>
+        </header>
 
-          <div className="toolbar-card">
-            <div className="toolbar-row">
-              <div className="search-box">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
-                <input
-                  type="search"
-                  className="search-input"
-                  placeholder="Tìm kiếm chuyên khoa để chỉnh sửa hoặc xóa..."
-                  value={examSearch}
-                  onChange={(e) => setExamSearch(e.target.value)}
-                />
-              </div>
-              <span className="result-count">{filteredExams.length} mục</span>
-            </div>
-          </div>
-
-          {filteredExams.length === 0 ? (
+        {/* Workspace Content */}
+        <main className="admin-content">
+          {loading ? (
             <div className="empty-state">
-              <h3>Chưa có chuyên khoa nào</h3>
-              <p>Nhấn "+ Thêm chuyên khoa" hoặc "Nhập nhanh" để bắt đầu.</p>
+              <p style={{ margin: 0 }}>Đang tải dữ liệu từ cơ sở dữ liệu...</p>
             </div>
-          ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 52 }}>STT</th>
-                    <th>Chuyên khoa</th>
-                    <th>Mã / Nhóm</th>
-                    <th>Đường dẫn thi</th>
-                    <th style={{ textAlign: 'center' }}>QR</th>
-                    <th style={{ width: 140 }}>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredExams.map((exam, idx) => (
-                    <tr key={exam.id}>
-                      <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
-                      <td>
-                        <div className="table-name">{exam.name}</div>
-                        {exam.note && <div className="table-sub">{exam.note}</div>}
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                          {exam.code && <span className="exam-code">{exam.code}</span>}
-                          {exam.groupName && <span className="badge badge-group">{exam.groupName}</span>}
-                        </div>
-                      </td>
-                      <td>
-                        <a href={exam.url} target="_blank" rel="noopener noreferrer" className="table-url-link" title={exam.url}>
-                          {exam.url}
-                        </a>
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <button type="button" className="qr-thumb-sm" onClick={() => setQrExam(exam)} title="Phóng to mã QR">
-                          <QRImage exam={exam} />
-                        </button>
-                      </td>
-                      <td>
-                        <div className="table-actions">
-                          <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingExam(exam)}>
-                            Sửa
-                          </button>
-                          <button type="button" className="btn btn-danger-soft btn-sm" onClick={() => handleDeleteExam(exam)}>
-                            Xóa
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          <div className="section-header">
-            <div>
-              <h2 className="page-title" style={{ fontSize: 18 }}>
-                Quản lý danh mục Zoom theo ngày
-              </h2>
-            </div>
-            <div className="header-actions">
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditingZoom(null)}>
-                + Thêm link Zoom
-              </button>
-            </div>
-          </div>
-
-          <div className="stats-strip">
-            <div className="stat-card">
-              <div className="stat-label">Tổng số buổi Zoom</div>
-              <div className="stat-value">{zoomSummary.total}</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-label">Hôm nay ({formatDateVN(today)})</div>
-              <div className="stat-value" style={{ color: 'var(--success)' }}>
-                {zoomSummary.today}
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-label">Sắp tới</div>
-              <div className="stat-value" style={{ color: 'var(--zoom)' }}>
-                {zoomSummary.upcoming}
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-label">Đã qua</div>
-              <div className="stat-value" style={{ color: 'var(--text-muted)' }}>
-                {zoomSummary.past}
-              </div>
-            </div>
-          </div>
-
-          <div className="toolbar-card">
-            <div className="toolbar-row">
-              <div className="filter-chips">
-                {[
-                  ['all', 'Tất cả'],
-                  ['today', 'Hôm nay'],
-                  ['upcoming', 'Sắp tới'],
-                  ['past', 'Đã qua'],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`chip${zoomStatus === key ? ' is-active' : ''}`}
-                    onClick={() => setZoomStatus(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="toolbar-right">
-                <input
-                  type="date"
-                  className="form-control"
-                  style={{ width: 'auto', padding: '6px 10px', fontSize: 13 }}
-                  value={zoomDate}
-                  onChange={(e) => setZoomDate(e.target.value)}
-                />
-                {zoomDate && (
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setZoomDate('')}>
-                    Bỏ lọc ngày
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {groupedZoomDates.length === 0 ? (
-            <div className="empty-state">
-              <h3>Chưa có buổi Zoom nào</h3>
-              <p>Nhấn "+ Thêm link Zoom" để tạo mới.</p>
-            </div>
-          ) : (
-            groupedZoomDates.map(([date, sessions]) => {
-              const st = getZoomStatus(date, today);
-              return (
-                <div key={date} className="zoom-date-group">
-                  <div className="zoom-date-header">
-                    <h3 className="zoom-date-title">{getRelativeDateLabel(date)}</h3>
-                    {st === 'today' ? (
-                      <span className="badge badge-today">Ưu tiên hiển thị Dashboard</span>
-                    ) : st === 'upcoming' ? (
-                      <span className="badge badge-upcoming">Sắp tới</span>
-                    ) : (
-                      <span className="badge badge-past">Đã qua</span>
-                    )}
-                  </div>
-                  <div className="zoom-list">
-                    {sessions.map((z) => (
-                      <article
-                        key={z.id}
-                        className={`zoom-card${st === 'today' ? ' is-today' : ''}${z.isPinned ? ' is-pinned' : ''}`}
-                      >
-                        <div className="zoom-card-left">
-                          <div className="zoom-time-box">
-                            <div className="zoom-time-start">{z.startTime || '--:--'}</div>
-                            <div className="zoom-time-end">{z.endTime || '--:--'}</div>
-                          </div>
-                          <div className="zoom-card-info">
-                            <div className="zoom-card-title-row">
-                              <h4 className="zoom-card-title">{z.title}</h4>
-                              {z.isPinned && <span className="badge badge-pin">Đã ghim</span>}
-                            </div>
-                            {z.note && <p className="zoom-card-note">{z.note}</p>}
-                            <div className="zoom-creds-inline">
-                              {z.meetingId && (
-                                <span className="inline-cred-btn">
-                                  ID: <strong>{z.meetingId}</strong>
-                                </span>
-                              )}
-                              {z.passcode && (
-                                <span className="inline-cred-btn">
-                                  Pass: <strong>{z.passcode}</strong>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="zoom-card-actions">
-                          <a href={z.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                            Mở Zoom
-                          </a>
-                          <button
-                            type="button"
-                            className={`btn ${z.isPinned ? 'btn-soft' : 'btn-outline'} btn-sm`}
-                            onClick={() => handleTogglePin(z)}
-                          >
-                            {z.isPinned ? 'Bỏ ghim' : 'Ghim'}
-                          </button>
-                          <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingZoom(z)}>
-                            Sửa
-                          </button>
-                          <button type="button" className="btn btn-danger-soft btn-sm" onClick={() => handleDeleteZoom(z)}>
-                            Xóa
-                          </button>
-                        </div>
-                      </article>
-                    ))}
+          ) : tab === 'exams' ? (
+            <>
+              <div className="stats-strip">
+                <div className="stat-card">
+                  <div className="stat-label">Tổng link thi</div>
+                  <div className="stat-value">{exams.length}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Danh mục chuyên khoa</div>
+                  <div className="stat-value" style={{ color: 'var(--primary)' }}>
+                    {specialties.length}
                   </div>
                 </div>
-              );
-            })
-          )}
-        </>
-      )}
+                <div className="stat-card">
+                  <div className="stat-label">QR tự động tạo</div>
+                  <div className="stat-value">{exams.length - uploadedQRCount}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Ảnh QR tải lên</div>
+                  <div className="stat-value" style={{ color: 'var(--success)' }}>
+                    {uploadedQRCount}
+                  </div>
+                </div>
+              </div>
 
+              <div className="toolbar-card">
+                <div className="toolbar-row">
+                  <div className="search-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input
+                      type="search"
+                      className="search-input"
+                      placeholder="Tìm link thi theo tên chuyên khoa, mã khoa, URL..."
+                      value={examSearch}
+                      onChange={(e) => setExamSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="toolbar-right">
+                    <span className="result-count">{filteredExams.length} link thi</span>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowImport(true)}>
+                      Nhập nhanh
+                    </button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={handleExportJSON}>
+                      Xuất JSON
+                    </button>
+                  </div>
+                </div>
+
+                {examGroups.length > 0 && (
+                  <div className="filter-chips">
+                    <button
+                      type="button"
+                      className={`chip${examGroupFilter === 'all' ? ' is-active' : ''}`}
+                      onClick={() => setExamGroupFilter('all')}
+                    >
+                      Tất cả ({exams.length})
+                    </button>
+                    {examGroups.map((g) => (
+                      <button
+                        key={g.name}
+                        type="button"
+                        className={`chip${examGroupFilter === g.name ? ' is-active' : ''}`}
+                        onClick={() => setExamGroupFilter(g.name)}
+                      >
+                        {g.name} ({g.count})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {filteredExams.length === 0 ? (
+                <div className="empty-state">
+                  <h3>Chưa có link thi nào</h3>
+                  <p>Nhấn &quot;+ Thêm link thi&quot;, chọn chuyên khoa từ danh mục và dán URL bài thi.</p>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => openNewExam(null)}>
+                    + Thêm link thi ngay
+                  </button>
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 52 }}>STT</th>
+                        <th>Chuyên khoa</th>
+                        <th>Mã / Nhóm</th>
+                        <th>Đường dẫn thi</th>
+                        <th style={{ textAlign: 'center', width: 78 }}>QR</th>
+                        <th style={{ width: 138 }}>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredExams.map((exam, idx) => (
+                        <tr key={exam.id}>
+                          <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
+                          <td>
+                            <div className="table-name">{exam.name}</div>
+                            {exam.note && <div className="table-sub">{exam.note}</div>}
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                              {exam.code && <span className="exam-code">{exam.code}</span>}
+                              {exam.groupName && <span className="badge badge-group">{exam.groupName}</span>}
+                            </div>
+                          </td>
+                          <td>
+                            <a href={exam.url} target="_blank" rel="noopener noreferrer" className="table-url-link" title={exam.url}>
+                              {exam.url}
+                            </a>
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            <button type="button" className="qr-thumb-sm" onClick={() => setQrExam(exam)} title="Phóng to mã QR">
+                              <QRImage exam={exam} />
+                            </button>
+                          </td>
+                          <td>
+                            <div className="table-actions">
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => {
+                                  setPreselectSpecId(null);
+                                  setEditingExam(exam);
+                                }}
+                              >
+                                Sửa
+                              </button>
+                              <button type="button" className="btn btn-danger-soft btn-sm" onClick={() => handleDeleteExam(exam)}>
+                                Xóa
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          ) : tab === 'specialties' ? (
+            <>
+              <div className="stats-strip">
+                <div className="stat-card">
+                  <div className="stat-label">Tổng chuyên khoa</div>
+                  <div className="stat-value">{specialties.length}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Số nhóm</div>
+                  <div className="stat-value">{specialtyGroups.length}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Đã có link thi</div>
+                  <div className="stat-value" style={{ color: 'var(--success)' }}>
+                    {specWithExamCount}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Chưa có link thi</div>
+                  <div className="stat-value" style={{ color: 'var(--warning)' }}>
+                    {specialties.length - specWithExamCount}
+                  </div>
+                </div>
+              </div>
+
+              <div className="toolbar-card">
+                <div className="toolbar-row">
+                  <div className="search-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input
+                      type="search"
+                      className="search-input"
+                      placeholder="Tìm chuyên khoa theo tên, mã hoặc nhóm..."
+                      value={specSearch}
+                      onChange={(e) => setSpecSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="toolbar-right">
+                    <span className="result-count">{filteredSpecialties.length} chuyên khoa</span>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowSpecBulk(true)}>
+                      Nhập nhanh danh mục
+                    </button>
+                  </div>
+                </div>
+
+                {specialtyGroups.length > 0 && (
+                  <div className="filter-chips">
+                    <button
+                      type="button"
+                      className={`chip${specGroupFilter === 'all' ? ' is-active' : ''}`}
+                      onClick={() => setSpecGroupFilter('all')}
+                    >
+                      Tất cả ({specialties.length})
+                    </button>
+                    {specialtyGroups.map((g) => (
+                      <button
+                        key={g.name}
+                        type="button"
+                        className={`chip${specGroupFilter === g.name ? ' is-active' : ''}`}
+                        onClick={() => setSpecGroupFilter(g.name)}
+                      >
+                        {g.name} ({g.count})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {filteredSpecialties.length === 0 ? (
+                <div className="empty-state">
+                  <h3>Danh mục chuyên khoa đang trống</h3>
+                  <p>Thêm sẵn các chuyên khoa để khi tạo link thi chỉ cần chọn và dán URL.</p>
+                  <div style={{ display: 'inline-flex', gap: 8 }}>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditingSpecialty(null)}>
+                      + Thêm chuyên khoa
+                    </button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowSpecBulk(true)}>
+                      Nhập nhanh nhiều dòng
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 52 }}>STT</th>
+                        <th>Tên chuyên khoa</th>
+                        <th>Mã CK</th>
+                        <th>Nhóm</th>
+                        <th style={{ width: 130 }}>Link thi</th>
+                        <th style={{ width: 225 }}>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredSpecialties.map((spec, idx) => (
+                        <tr key={spec.id}>
+                          <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
+                          <td>
+                            <div className="table-name">{spec.name}</div>
+                            {spec.defaultNote && <div className="table-sub">{spec.defaultNote}</div>}
+                          </td>
+                          <td>
+                            {spec.code ? (
+                              <span className="exam-code">{spec.code}</span>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)' }}>—</span>
+                            )}
+                          </td>
+                          <td>
+                            {spec.groupName ? (
+                              <span className="badge badge-group">{spec.groupName}</span>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)' }}>—</span>
+                            )}
+                          </td>
+                          <td>
+                            {spec.examCount > 0 ? (
+                              <span className="badge badge-today">{spec.examCount} link thi</span>
+                            ) : (
+                              <span className="badge badge-past">Chưa có link</span>
+                            )}
+                          </td>
+                          <td>
+                            <div className="table-actions">
+                              <button
+                                type="button"
+                                className="btn btn-soft btn-sm"
+                                onClick={() => openNewExam(spec.id)}
+                                title="Thêm nhanh link thi cho chuyên khoa này"
+                              >
+                                + Link thi
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => setEditingSpecialty(spec)}
+                              >
+                                Sửa
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger-soft btn-sm"
+                                onClick={() => handleDeleteSpecialty(spec)}
+                              >
+                                Xóa
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="stats-strip">
+                <div className="stat-card">
+                  <div className="stat-label">Tổng số buổi Zoom</div>
+                  <div className="stat-value">{zoomSummary.total}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Hôm nay ({formatDateVN(today)})</div>
+                  <div className="stat-value" style={{ color: 'var(--success)' }}>
+                    {zoomSummary.today}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Sắp tới</div>
+                  <div className="stat-value" style={{ color: 'var(--zoom)' }}>
+                    {zoomSummary.upcoming}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Đã qua</div>
+                  <div className="stat-value" style={{ color: 'var(--text-muted)' }}>
+                    {zoomSummary.past}
+                  </div>
+                </div>
+              </div>
+
+              <div className="toolbar-card">
+                <div className="toolbar-row">
+                  <div className="filter-chips">
+                    {[
+                      ['all', 'Tất cả'],
+                      ['today', 'Hôm nay'],
+                      ['upcoming', 'Sắp tới'],
+                      ['past', 'Đã qua'],
+                    ].map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`chip${zoomStatus === key ? ' is-active' : ''}`}
+                        onClick={() => setZoomStatus(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="toolbar-right">
+                    <input
+                      type="date"
+                      className="form-control"
+                      style={{ width: 'auto', padding: '6px 10px', fontSize: 13 }}
+                      value={zoomDate}
+                      onChange={(e) => setZoomDate(e.target.value)}
+                    />
+                    {zoomDate && (
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setZoomDate('')}>
+                        Bỏ lọc ngày
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {groupedZoomDates.length === 0 ? (
+                <div className="empty-state">
+                  <h3>Chưa có buổi Zoom nào</h3>
+                  <p>Nhấn &quot;+ Thêm link Zoom&quot; để tạo lịch phòng thi.</p>
+                </div>
+              ) : (
+                groupedZoomDates.map(([date, sessions]) => {
+                  const st = getZoomStatus(date, today);
+                  return (
+                    <div key={date} className="zoom-date-group">
+                      <div className="zoom-date-header">
+                        <h3 className="zoom-date-title">{getRelativeDateLabel(date)}</h3>
+                        {st === 'today' ? (
+                          <span className="badge badge-today">Ưu tiên hiển thị Dashboard</span>
+                        ) : st === 'upcoming' ? (
+                          <span className="badge badge-upcoming">Sắp tới</span>
+                        ) : (
+                          <span className="badge badge-past">Đã qua</span>
+                        )}
+                      </div>
+                      <div className="zoom-list">
+                        {sessions.map((z) => (
+                          <article
+                            key={z.id}
+                            className={`zoom-card${st === 'today' ? ' is-today' : ''}${z.isPinned ? ' is-pinned' : ''}`}
+                          >
+                            <div className="zoom-card-left">
+                              <div className="zoom-time-box">
+                                <div className="zoom-time-start">{z.startTime || '--:--'}</div>
+                                <div className="zoom-time-end">{z.endTime || '--:--'}</div>
+                              </div>
+                              <div className="zoom-card-info">
+                                <div className="zoom-card-title-row">
+                                  <h4 className="zoom-card-title">{z.title}</h4>
+                                  {z.isPinned && <span className="badge badge-pin">Đã ghim</span>}
+                                </div>
+                                {z.note && <p className="zoom-card-note">{z.note}</p>}
+                                <div className="zoom-creds-inline">
+                                  {z.meetingId && (
+                                    <span className="inline-cred-btn">
+                                      ID: <strong>{z.meetingId}</strong>
+                                    </span>
+                                  )}
+                                  {z.passcode && (
+                                    <span className="inline-cred-btn">
+                                      Pass: <strong>{z.passcode}</strong>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="zoom-card-actions">
+                              <a href={z.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                                Mở Zoom
+                              </a>
+                              <button
+                                type="button"
+                                className={`btn ${z.isPinned ? 'btn-soft' : 'btn-outline'} btn-sm`}
+                                onClick={() => handleTogglePin(z)}
+                              >
+                                {z.isPinned ? 'Bỏ ghim' : 'Ghim'}
+                              </button>
+                              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingZoom(z)}>
+                                Sửa
+                              </button>
+                              <button type="button" className="btn btn-danger-soft btn-sm" onClick={() => handleDeleteZoom(z)}>
+                                Xóa
+                              </button>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Modals */}
       <QRLightbox exam={qrExam} onClose={() => setQrExam(null)} />
 
       {editingExam !== undefined && (
         <ExamFormModal
           exam={editingExam}
-          onClose={() => setEditingExam(undefined)}
+          specialties={specialties}
+          preselectedSpecialtyId={preselectSpecId}
+          onClose={() => {
+            setEditingExam(undefined);
+            setPreselectSpecId(null);
+          }}
           onSaved={loadAll}
+          onSpecialtyCreated={(created) => {
+            setSpecialties((prev) => [...prev, created]);
+          }}
+        />
+      )}
+
+      {editingSpecialty !== undefined && (
+        <SpecialtyFormModal
+          specialty={editingSpecialty}
+          existingGroups={specialtyGroups}
+          onClose={() => setEditingSpecialty(undefined)}
+          onSaved={loadAll}
+        />
+      )}
+
+      {showSpecBulk && (
+        <SpecialtyBulkModal
+          onClose={() => setShowSpecBulk(false)}
+          onImported={loadAll}
         />
       )}
 
@@ -509,6 +938,6 @@ export function AdminPortalPage() {
       )}
 
       {showPasswordModal && <PasswordModal onClose={() => setShowPasswordModal(false)} />}
-    </section>
+    </div>
   );
 }

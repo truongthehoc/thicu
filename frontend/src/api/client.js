@@ -48,7 +48,14 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  // Public
+  // Public / Catalog
+  getSpecialties({ q = '', group = 'all' } = {}) {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (group && group !== 'all') params.set('group', group);
+    const qs = params.toString();
+    return request(`/api/specialties${qs ? `?${qs}` : ''}`);
+  },
   getExams({ q = '', group = 'all' } = {}) {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
@@ -82,6 +89,20 @@ export const api = {
       auth: true,
       body: { currentPassword, newPassword },
     });
+  },
+
+  // Admin Specialties Catalog
+  createSpecialty(payload) {
+    return request('/api/specialties', { method: 'POST', auth: true, body: payload });
+  },
+  updateSpecialty(id, payload) {
+    return request(`/api/specialties/${id}`, { method: 'PUT', auth: true, body: payload });
+  },
+  deleteSpecialty(id) {
+    return request(`/api/specialties/${id}`, { method: 'DELETE', auth: true });
+  },
+  bulkImportSpecialties(items) {
+    return request('/api/specialties/bulk', { method: 'POST', auth: true, body: { items } });
   },
 
   // Admin Exams

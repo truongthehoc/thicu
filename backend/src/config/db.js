@@ -65,8 +65,25 @@ export async function ensureDatabaseAndTables() {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS specialties (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      code VARCHAR(50) NULL,
+      name VARCHAR(255) NOT NULL,
+      group_name VARCHAR(120) NULL,
+      default_note VARCHAR(500) NULL,
+      sort_order INT NOT NULL DEFAULT 0,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uq_specialties_name (name),
+      KEY idx_specialties_group (group_name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS exams (
       id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      specialty_id INT UNSIGNED NULL,
       code VARCHAR(50) NULL,
       name VARCHAR(255) NOT NULL,
       group_name VARCHAR(120) NULL,
@@ -78,10 +95,25 @@ export async function ensureDatabaseAndTables() {
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (id),
+      KEY idx_exams_specialty (specialty_id),
       KEY idx_exams_group (group_name),
       KEY idx_exams_name (name)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  // Safe migration for existing databases created before specialties catalog existed
+  const [specialtyCol] = await pool.query(
+    `SELECT COLUMN_NAME
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'exams' AND COLUMN_NAME = 'specialty_id'`,
+    [dbConfig.database]
+  );
+  if (specialtyCol.length === 0) {
+    await pool.query(
+      'ALTER TABLE exams ADD COLUMN specialty_id INT UNSIGNED NULL AFTER id, ADD KEY idx_exams_specialty (specialty_id)'
+    );
+    console.log('[db] Migrated exams table: added specialty_id column');
+  }
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS zoom_sessions (
@@ -120,23 +152,64 @@ export async function seedInitialData({ forceDemo = false } = {}) {
   }
 
   const [existingExams] = await pool.query('SELECT COUNT(*) AS total FROM exams');
-  if (forceDemo || existingExams[0].total === 0) {
-    if (forceDemo) await pool.query('DELETE FROM exams');
-    const demoExams = [
-      ['CK-NOI01', 'Nội khoa tổng quát', 'Nội khoa', 'https://exam.congty.vn/thi/noi-khoa-tong-quat', 'Ca sáng 08:30 - 10:00 • Thời gian làm bài 90 phút', 1],
-      ['CK-TIM02', 'Tim mạch can thiệp', 'Nội khoa', 'https://exam.congty.vn/thi/tim-mach-can-thiep', 'Ca sáng 08:30 - 10:00 • Đề trắc nghiệm + tình huống', 2],
-      ['CK-NG01', 'Ngoại khoa tổng quát', 'Ngoại khoa', 'https://exam.congty.vn/thi/ngoai-khoa-tong-quat', 'Ca sáng 09:00 - 10:30 • Phòng thi số 02', 3],
-      ['CK-CTCH', 'Chấn thương chỉnh hình', 'Ngoại khoa', 'https://exam.congty.vn/thi/chan-thuong-chinh-hinh', 'Ca chiều 13:30 - 15:00 • Phòng thi số 03', 4],
-      ['CK-NHI01', 'Nhi khoa', 'Sản - Nhi', 'https://exam.congty.vn/thi/nhi-khoa', 'Ca chiều 13:30 - 15:00 • Thí sinh mang theo thẻ dự thi', 5],
-      ['CK-SAN01', 'Sản phụ khoa', 'Sản - Nhi', 'https://exam.congty.vn/thi/san-phu-khoa', 'Ca chiều 14:00 - 15:30 • Phòng thi số 04', 6],
-      ['CK-DALIEU', 'Da liễu', 'Chuyên khoa lẻ', 'https://exam.congty.vn/thi/da-lieu', 'Ca sáng 10:30 - 11:30 • Có câu hỏi hình ảnh', 7],
-      ['CK-CDHA', 'Chẩn đoán hình ảnh', 'Cận lâm sàng', 'https://exam.congty.vn/thi/chan-doan-hinh-anh', 'Ca chiều 15:30 - 16:45 • Khuyến nghị mở trên laptop/tablet', 8],
-    ];
-    await pool.query(
-      'INSERT INTO exams (code, name, group_name, url, note, sort_order) VALUES ?',
-      [demoExams]
+  const [existingSpecialties] = await pool.query('SELECT COUNT(*) AS total FROM specialties');
+
+  // If upgrading an existing DB that already has exams but no specialties yet, backfill specialties from exams
+  if (!forceDemo && existingSpecialties[0].total === 0 && existingExams[0].total > 0) {
+    const [examRows] = await pool.query(
+      'SELECT id, code, name, group_name, sort_order FROM exams ORDER BY sort_order ASC, id ASC'
     );
-    console.log(`[seed] Inserted ${demoExams.length} sample specialties`);
+    const nameToId = new Map();
+    for (const row of examRows) {
+      const cleanName = String(row.name || '').trim();
+      if (!cleanName) continue;
+      const key = cleanName.toLowerCase();
+      let specId = nameToId.get(key);
+      if (!specId) {
+        const [ins] = await pool.query(
+          `INSERT INTO specialties (code, name, group_name, sort_order)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`,
+          [row.code || null, cleanName, row.group_name || null, row.sort_order || 0]
+        );
+        specId = ins.insertId;
+        nameToId.set(key, specId);
+      }
+      await pool.query('UPDATE exams SET specialty_id = ? WHERE id = ? AND specialty_id IS NULL', [
+        specId,
+        row.id,
+      ]);
+    }
+    console.log(`[seed] Backfilled ${nameToId.size} specialties from existing exams`);
+  }
+
+  if (forceDemo || (existingSpecialties[0].total === 0 && existingExams[0].total === 0)) {
+    if (forceDemo) {
+      await pool.query('DELETE FROM exams');
+      await pool.query('DELETE FROM specialties');
+    }
+    const demoCatalog = [
+      ['CK-NOI01', 'Nội khoa tổng quát', 'Nội khoa', 'Ca sáng 08:30 - 10:00 • Thời gian làm bài 90 phút', 1, 'https://exam.congty.vn/thi/noi-khoa-tong-quat'],
+      ['CK-TIM02', 'Tim mạch can thiệp', 'Nội khoa', 'Ca sáng 08:30 - 10:00 • Đề trắc nghiệm + tình huống', 2, 'https://exam.congty.vn/thi/tim-mach-can-thiep'],
+      ['CK-NG01', 'Ngoại khoa tổng quát', 'Ngoại khoa', 'Ca sáng 09:00 - 10:30 • Phòng thi số 02', 3, 'https://exam.congty.vn/thi/ngoai-khoa-tong-quat'],
+      ['CK-CTCH', 'Chấn thương chỉnh hình', 'Ngoại khoa', 'Ca chiều 13:30 - 15:00 • Phòng thi số 03', 4, 'https://exam.congty.vn/thi/chan-thuong-chinh-hinh'],
+      ['CK-NHI01', 'Nhi khoa', 'Sản - Nhi', 'Ca chiều 13:30 - 15:00 • Thí sinh mang theo thẻ dự thi', 5, 'https://exam.congty.vn/thi/nhi-khoa'],
+      ['CK-SAN01', 'Sản phụ khoa', 'Sản - Nhi', 'Ca chiều 14:00 - 15:30 • Phòng thi số 04', 6, 'https://exam.congty.vn/thi/san-phu-khoa'],
+      ['CK-DALIEU', 'Da liễu', 'Chuyên khoa lẻ', 'Ca sáng 10:30 - 11:30 • Có câu hỏi hình ảnh', 7, 'https://exam.congty.vn/thi/da-lieu'],
+      ['CK-CDHA', 'Chẩn đoán hình ảnh', 'Cận lâm sàng', 'Ca chiều 15:30 - 16:45 • Khuyến nghị mở trên laptop/tablet', 8, 'https://exam.congty.vn/thi/chan-doan-hinh-anh'],
+    ];
+
+    for (const [code, name, groupName, note, sortOrder, url] of demoCatalog) {
+      const [specRes] = await pool.query(
+        'INSERT INTO specialties (code, name, group_name, default_note, sort_order) VALUES (?, ?, ?, ?, ?)',
+        [code, name, groupName, note, sortOrder]
+      );
+      await pool.query(
+        'INSERT INTO exams (specialty_id, code, name, group_name, url, note, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [specRes.insertId, code, name, groupName, url, note, sortOrder]
+      );
+    }
+    console.log(`[seed] Inserted ${demoCatalog.length} sample specialties & exams`);
   }
 
   const [existingZooms] = await pool.query('SELECT COUNT(*) AS total FROM zoom_sessions');
