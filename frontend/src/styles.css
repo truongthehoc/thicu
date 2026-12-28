@@ -960,6 +960,36 @@ img {
   flex-shrink: 0;
 }
 
+/* Full-row highlight tinted by exam shift */
+.data-table tbody tr.shift-row {
+  background-color: var(--shift-row-bg);
+  transition: background-color var(--transition);
+}
+
+.data-table tbody tr.shift-row:hover {
+  background-color: var(--shift-row-hover);
+}
+
+.data-table tbody tr.shift-row td:first-child {
+  box-shadow: inset 4px 0 0 var(--shift-row-accent);
+}
+
+.data-table tbody tr.shift-row .exam-code,
+.data-table tbody tr.shift-row .badge-group {
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.candidate-mobile-card.shift-row {
+  background-color: var(--shift-row-bg);
+  border-color: var(--shift-row-border);
+  border-left: 4px solid var(--shift-row-accent);
+}
+
+.candidate-mobile-card.shift-row .exam-code,
+.candidate-mobile-card.shift-row .badge-group {
+  background-color: rgba(255, 255, 255, 0.88);
+}
+
 /* Specialty Grid */
 .exam-grid {
   display: grid;

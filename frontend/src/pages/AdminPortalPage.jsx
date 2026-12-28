@@ -22,6 +22,7 @@ import { ImportModal } from '../components/ImportModal';
 import { CandidateFormModal } from '../components/CandidateFormModal';
 import { CandidateImportModal } from '../components/CandidateImportModal';
 import { ShiftBadge } from '../components/CandidateRosterSection';
+import { getShiftRowStyle } from '../utils/shiftTheme';
 import { PasswordModal } from '../components/PasswordModal';
 import { Pagination } from '../components/Pagination';
 import { SiteSettingsPanel } from '../components/SiteSettingsPanel';
@@ -1037,7 +1038,11 @@ export function AdminPortalPage() {
                     </thead>
                     <tbody>
                       {pagedCandidates.map((cand, idx) => (
-                        <tr key={cand.id}>
+                        <tr
+                          key={cand.id}
+                          className={cand.examShift ? 'shift-row' : undefined}
+                          style={getShiftRowStyle(cand.examShift)}
+                        >
                           <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
                             {(safeCandPage - 1) * candPageSize + idx + 1}
                           </td>

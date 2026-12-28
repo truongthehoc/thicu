@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatDateVN, getRelativeDateLabel, getTodayISO } from '../utils/date';
-import { getShiftBadgeStyle, getShiftTheme } from '../utils/shiftTheme';
+import { getShiftBadgeStyle, getShiftRowStyle, getShiftTheme } from '../utils/shiftTheme';
 import { Pagination } from './Pagination';
 
 function pickDefaultDate(dates, today) {
@@ -261,7 +261,11 @@ export function CandidateRosterSection({
                 </thead>
                 <tbody>
                   {paged.map((c, idx) => (
-                    <tr key={c.id}>
+                    <tr
+                      key={c.id}
+                      className={c.examShift ? 'shift-row' : undefined}
+                      style={getShiftRowStyle(c.examShift)}
+                    >
                       <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
                         {(safePage - 1) * pageSize + idx + 1}
                       </td>
@@ -302,7 +306,11 @@ export function CandidateRosterSection({
           {/* Mobile Cards */}
           <div className="roster-mobile-list">
             {paged.map((c, idx) => (
-              <article key={c.id} className="candidate-mobile-card">
+              <article
+                key={c.id}
+                className={`candidate-mobile-card${c.examShift ? ' shift-row' : ''}`}
+                style={getShiftRowStyle(c.examShift)}
+              >
                 <div className="candidate-mobile-top">
                   <div style={{ minWidth: 0 }}>
                     <div className="candidate-mobile-name">
