@@ -72,11 +72,21 @@ function formatSettingsRow(row) {
   };
 }
 
+export async function getSiteSettings() {
+  try {
+    const [rows] = await pool.query('SELECT * FROM site_settings WHERE id = 1 LIMIT 1');
+    return formatSettingsRow(rows[0]);
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
 // Public: read site settings (logo, favicon, app name, description, developed by)
 router.get('/', async (_req, res, next) => {
   try {
-    const [rows] = await pool.query('SELECT * FROM site_settings WHERE id = 1 LIMIT 1');
-    return res.json({ settings: formatSettingsRow(rows[0]) });
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    const settings = await getSiteSettings();
+    return res.json({ settings });
   } catch (err) {
     return next(err);
   }

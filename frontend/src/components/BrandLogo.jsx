@@ -3,9 +3,11 @@ import { resolveAssetUrl } from '../api/client';
 export function BrandLogo({ logoUrl, alt = 'Logo', className = 'brand-mark' }) {
   if (logoUrl) {
     return (
-      <div className={`${className} is-custom-logo`}>
-        <img src={resolveAssetUrl(logoUrl)} alt={alt} className="brand-logo-img" />
-      </div>
+      <img
+        src={resolveAssetUrl(logoUrl)}
+        alt={alt}
+        className={`brand-logo-frameless ${className === 'auth-icon' ? 'is-auth-logo' : ''}`}
+      />
     );
   }
 

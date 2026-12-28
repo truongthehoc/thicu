@@ -9,7 +9,7 @@ import authRoutes from './routes/auth.js';
 import specialtyRoutes from './routes/specialties.js';
 import examRoutes from './routes/exams.js';
 import zoomRoutes from './routes/zooms.js';
-import settingsRoutes from './routes/settings.js';
+import settingsRoutes, { getSiteSettings } from './routes/settings.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,15 +56,65 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ message: 'Không tìm thấy API endpoint.' });
 });
 
+function escapeHtmlAttr(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeHtmlText(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
 const frontendIndexHtml = path.join(frontendDistDir, 'index.html');
 if (fs.existsSync(frontendIndexHtml)) {
-  app.use(express.static(frontendDistDir));
-  app.get('*', (req, res, next) => {
+  const rawIndexTemplate = fs.readFileSync(frontendIndexHtml, 'utf8');
+
+  // Serve static assets (JS/CSS/images) without auto-serving raw index.html on "/"
+  app.use(express.static(frontendDistDir, { index: false }));
+
+  app.get('*', async (req, res, next) => {
     if (req.path.startsWith('/api/') || req.path === '/api' || req.path.startsWith('/uploads/')) {
       return next();
     }
-    return res.sendFile(frontendIndexHtml);
+    try {
+      const settings = await getSiteSettings();
+      let html = rawIndexTemplate;
+
+      if (settings.appName) {
+        html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlText(settings.appName)}</title>`);
+      }
+      if (settings.appDescription) {
+        html = html.replace(
+          /<meta\s+name="description"[\s\S]*?\/>/i,
+          `<meta name="description" content="${escapeHtmlAttr(settings.appDescription)}" />`
+        );
+      }
+      if (settings.logoUrl) {
+        const safeLogo = escapeHtmlAttr(settings.logoUrl);
+        html = html.replace(
+          /<link\s+rel="icon"[\s\S]*?\/>/i,
+          `<link rel="icon" href="${safeLogo}" />\n    <link rel="apple-touch-icon" href="${safeLogo}" />`
+        );
+      }
+
+      const safeJson = JSON.stringify(settings).replace(/</g, '\\u003c');
+      html = html.replace(
+        '</head>',
+        `    <script>window.__SITE_SETTINGS__ = ${safeJson};</script>\n  </head>`
+      );
+
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.type('html').send(html);
+    } catch {
+      res.sendFile(frontendIndexHtml);
+    }
   });
 }
 

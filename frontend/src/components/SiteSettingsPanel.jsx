@@ -49,7 +49,7 @@ export function SiteSettingsPanel() {
     setOptimizing(true);
     setOptimizeInfo('');
     try {
-      const res = await optimizeLogoFile(rawFile, 256);
+      const res = await optimizeLogoFile(rawFile, 512);
       setLogoFile(res.file);
       setRemoveLogo(false);
       if (res.optimized) {

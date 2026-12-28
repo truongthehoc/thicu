@@ -1,10 +1,10 @@
 /**
  * Automatically optimizes any uploaded logo image (no matter how large the original file is)
- * into a crisp, lightweight square 256x256 PNG (preserving aspect ratio & transparency)
- * suitable for both Header Logo and Browser Favicon.
+ * into a crisp, lightweight PNG preserving its natural aspect ratio & transparency
+ * (scaled down to maxDimension px on the longest edge).
  * SVG files are preserved as-is since they are already resolution-independent vectors.
  */
-export async function optimizeLogoFile(file, targetSize = 256) {
+export async function optimizeLogoFile(file, maxDimension = 512) {
   if (!file) return null;
 
   // Keep SVG vectors untouched (already tiny and infinitely sharp)
@@ -26,25 +26,22 @@ export async function optimizeLogoFile(file, targetSize = 256) {
       el.src = objectUrl;
     });
 
-    const srcW = img.naturalWidth || img.width || targetSize;
-    const srcH = img.naturalHeight || img.height || targetSize;
+    const srcW = img.naturalWidth || img.width || maxDimension;
+    const srcH = img.naturalHeight || img.height || maxDimension;
 
-    // Fit cleanly inside targetSize x targetSize canvas without distortion
+    const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
+    const drawW = Math.max(1, Math.round(srcW * scale));
+    const drawH = Math.max(1, Math.round(srcH * scale));
+
     const canvas = document.createElement('canvas');
-    canvas.width = targetSize;
-    canvas.height = targetSize;
+    canvas.width = drawW;
+    canvas.height = drawH;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    const scale = Math.min(targetSize / srcW, targetSize / srcH);
-    const drawW = Math.round(srcW * scale);
-    const drawH = Math.round(srcH * scale);
-    const offsetX = Math.round((targetSize - drawW) / 2);
-    const offsetY = Math.round((targetSize - drawH) / 2);
-
-    ctx.clearRect(0, 0, targetSize, targetSize);
-    ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+    ctx.clearRect(0, 0, drawW, drawH);
+    ctx.drawImage(img, 0, 0, drawW, drawH);
 
     const blob = await new Promise((resolve, reject) => {
       canvas.toBlob(
@@ -63,7 +60,7 @@ export async function optimizeLogoFile(file, targetSize = 256) {
       originalSize: file.size,
       optimizedSize: optimizedFile.size,
       optimized: true,
-      dimensions: `${srcW}×${srcH} → ${targetSize}×${targetSize}`,
+      dimensions: `${srcW}×${srcH} → ${drawW}×${drawH}`,
     };
   } finally {
     URL.revokeObjectURL(objectUrl);
