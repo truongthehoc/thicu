@@ -28,6 +28,27 @@ export function getWeekdayVN(iso) {
   return names[dt.getDay()];
 }
 
+export function formatClockDateVN(dt = new Date()) {
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mm = String(dt.getMinutes()).padStart(2, '0');
+  const ss = String(dt.getSeconds()).padStart(2, '0');
+  const names = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  const weekday = names[dt.getDay()];
+  const day = String(dt.getDate()).padStart(2, '0');
+  const month = String(dt.getMonth() + 1).padStart(2, '0');
+  const year = dt.getFullYear();
+  return `${hh}:${mm}:${ss}. ${weekday}, ngày ${day} tháng ${month} năm ${year}`;
+}
+
+export function formatShortClockDateVN(dt = new Date()) {
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mm = String(dt.getMinutes()).padStart(2, '0');
+  const ss = String(dt.getSeconds()).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  const month = String(dt.getMonth() + 1).padStart(2, '0');
+  return `${hh}:${mm}:${ss} • ${day}/${month}`;
+}
+
 export function getRelativeDateLabel(iso) {
   const today = getTodayISO();
   const tomorrow = addDaysISO(today, 1);

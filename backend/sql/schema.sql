@@ -65,3 +65,13 @@ CREATE TABLE IF NOT EXISTS zoom_sessions (
   KEY idx_zoom_date (session_date),
   KEY idx_zoom_pinned (is_pinned)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS site_settings (
+  id TINYINT UNSIGNED NOT NULL,
+  app_name VARCHAR(160) NOT NULL DEFAULT 'Cổng Thi & Zoom',
+  app_description VARCHAR(300) NOT NULL DEFAULT 'Tra cứu chuyên khoa & phòng thi',
+  developed_by VARCHAR(160) NOT NULL DEFAULT '',
+  logo_url VARCHAR(500) NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

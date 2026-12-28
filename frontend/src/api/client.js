@@ -49,6 +49,9 @@ async function request(path, options = {}) {
 
 export const api = {
   // Public / Catalog
+  getSettings() {
+    return request('/api/settings');
+  },
   getSpecialties({ q = '', group = 'all' } = {}) {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
@@ -89,6 +92,11 @@ export const api = {
       auth: true,
       body: { currentPassword, newPassword },
     });
+  },
+
+  // Admin Site Settings
+  updateSettings(formData) {
+    return request('/api/settings', { method: 'PUT', auth: true, body: formData, isFormData: true });
   },
 
   // Admin Specialties Catalog

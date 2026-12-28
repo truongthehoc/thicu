@@ -134,6 +134,23 @@ export async function ensureDatabaseAndTables() {
       KEY idx_zoom_pinned (is_pinned)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS site_settings (
+      id TINYINT UNSIGNED NOT NULL,
+      app_name VARCHAR(160) NOT NULL DEFAULT 'Cổng Thi & Zoom',
+      app_description VARCHAR(300) NOT NULL DEFAULT 'Tra cứu chuyên khoa & phòng thi',
+      developed_by VARCHAR(160) NOT NULL DEFAULT '',
+      logo_url VARCHAR(500) NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await pool.query(
+    `INSERT IGNORE INTO site_settings (id, app_name, app_description, developed_by, logo_url)
+     VALUES (1, 'Cổng Thi & Zoom', 'Tra cứu chuyên khoa & phòng thi', '', NULL)`
+  );
 }
 
 export async function seedInitialData({ includeDemo = false, forceDemo = false } = {}) {

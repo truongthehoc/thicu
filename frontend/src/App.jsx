@@ -1,7 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { SettingsProvider } from './context/SettingsContext';
 import { ToastProvider } from './components/Toast';
 import { Header } from './components/Header';
+import { Footer } from './components/Footer';
 import { PublicDashboard } from './pages/PublicDashboard';
 import { PublicZoomPage } from './pages/PublicZoomPage';
 import { AdminLoginPage } from './pages/AdminLoginPage';
@@ -25,9 +27,9 @@ function AppLayout() {
 
   const isDashboardHome = location.pathname === '/';
 
-  // Public site only (/ and /zoom)
+  // Public site (/ and /zoom) — always shows Copyright footer
   return (
-    <>
+    <div className={`public-layout${isDashboardHome ? ' is-dashboard-home' : ''}`}>
       <Header />
       <main className={`main-container${isDashboardHome ? ' is-dashboard-locked' : ''}`}>
         <Routes>
@@ -36,12 +38,8 @@ function AppLayout() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      {!isDashboardHome && (
-        <footer className="site-footer">
-          Cổng Tra cứu Kỳ thi &amp; Lịch Zoom
-        </footer>
-      )}
-    </>
+      <Footer compact={isDashboardHome} />
+    </div>
   );
 }
 
@@ -49,9 +47,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <AuthProvider>
-          <AppLayout />
-        </AuthProvider>
+        <SettingsProvider>
+          <AuthProvider>
+            <AppLayout />
+          </AuthProvider>
+        </SettingsProvider>
       </ToastProvider>
     </BrowserRouter>
   );

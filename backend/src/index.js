@@ -9,6 +9,7 @@ import authRoutes from './routes/auth.js';
 import specialtyRoutes from './routes/specialties.js';
 import examRoutes from './routes/exams.js';
 import zoomRoutes from './routes/zooms.js';
+import settingsRoutes from './routes/settings.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,6 +50,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/specialties', specialtyRoutes);
 app.use('/api/exams', examRoutes);
 app.use('/api/zooms', zoomRoutes);
+app.use('/api/settings', settingsRoutes);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ message: 'Không tìm thấy API endpoint.' });
@@ -69,7 +71,7 @@ if (fs.existsSync(frontendIndexHtml)) {
 app.use((err, _req, res, _next) => {
   console.error('[api error]', err);
   if (err?.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ message: 'Ảnh QR vượt quá dung lượng tối đa 2MB.' });
+    return res.status(400).json({ message: 'Tệp ảnh vượt quá dung lượng cho phép.' });
   }
   const status = err?.status || 500;
   return res.status(status).json({

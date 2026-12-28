@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
 import { api } from '../api/client';
 import {
+  formatClockDateVN,
   formatDateVN,
   getRelativeDateLabel,
   getTodayISO,
-  getWeekdayVN,
   getZoomStatus,
 } from '../utils/date';
+import { BrandLogo } from '../components/BrandLogo';
+import { Footer } from '../components/Footer';
 import { QRImage } from '../components/QRImage';
 import { QRLightbox } from '../components/QRLightbox';
 import { ExamFormModal } from '../components/ExamFormModal';
@@ -18,6 +21,7 @@ import { ZoomFormModal } from '../components/ZoomFormModal';
 import { ImportModal } from '../components/ImportModal';
 import { PasswordModal } from '../components/PasswordModal';
 import { Pagination } from '../components/Pagination';
+import { SiteSettingsPanel } from '../components/SiteSettingsPanel';
 import { useToast } from '../components/Toast';
 
 const SECTION_META = {
@@ -36,16 +40,28 @@ const SECTION_META = {
     desc: 'Quản lý phòng Zoom giám sát thi và ghim ca ưu tiên hiển thị lên Dashboard.',
     cta: '+ Thêm link Zoom',
   },
+  settings: {
+    title: 'Cài đặt hệ thống',
+    desc: 'Cập nhật Logo & Favicon dùng chung, tên phần mềm, mô tả và thông tin bản quyền ở Footer.',
+    cta: '',
+  },
 };
 
 export function AdminPortalPage() {
   const { isAuthenticated, checking, admin, logout } = useAuth();
+  const { settings } = useSettings();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const today = getTodayISO();
 
-  const [tab, setTab] = useState('exams'); // 'exams' | 'specialties' | 'zooms'
+  const [now, setNow] = useState(() => new Date());
+  const [tab, setTab] = useState('exams'); // 'exams' | 'specialties' | 'zooms' | 'settings'
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const [exams, setExams] = useState([]);
   const [examGroups, setExamGroups] = useState([]);
@@ -313,16 +329,9 @@ export function AdminPortalPage() {
       <aside className={`admin-sidebar${sidebarOpen ? ' is-open' : ''}`} aria-label="Menu quản trị">
         <div className="admin-sidebar-brand">
           <Link to="/admin" className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                <path d="M9 8h6" />
-                <path d="M9 12h4" />
-              </svg>
-            </div>
-            <div>
-              <div className="brand-title">Cổng Thi &amp; Zoom</div>
+            <BrandLogo logoUrl={settings.logoUrl} alt={settings.appName} />
+            <div style={{ minWidth: 0 }}>
+              <div className="brand-title">{settings.appName}</div>
               <div className="brand-subtitle">Bảng điều khiển Admin</div>
             </div>
           </Link>
@@ -389,6 +398,20 @@ export function AdminPortalPage() {
 
           <div className="admin-nav-divider" />
           <div className="admin-nav-label">Hệ thống</div>
+
+          <button
+            type="button"
+            className={`admin-nav-item${tab === 'settings' ? ' is-active' : ''}`}
+            onClick={() => switchTab('settings')}
+          >
+            <span className="admin-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </span>
+            <span className="admin-nav-text">Cài đặt hệ thống</span>
+          </button>
 
           <a
             href="/"
@@ -468,22 +491,26 @@ export function AdminPortalPage() {
           </div>
 
           <div className="admin-header-right">
-            <div className="header-date admin-header-date" aria-label="Ngày hôm nay">
-              <span>{`${getWeekdayVN(today)}, ${formatDateVN(today)}`}</span>
+            <div className="header-date admin-header-date" aria-label="Thời gian hiện tại">
+              <span className="header-clock-text">{formatClockDateVN(now)}</span>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={handlePrimaryAction}
-            >
-              {currentMeta.cta}
-            </button>
+            {currentMeta.cta && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handlePrimaryAction}
+              >
+                {currentMeta.cta}
+              </button>
+            )}
           </div>
         </header>
 
         {/* Workspace Content */}
         <main className="admin-content">
-          {loading ? (
+          {tab === 'settings' ? (
+            <SiteSettingsPanel />
+          ) : loading ? (
             <div className="empty-state">
               <p style={{ margin: 0 }}>Đang tải dữ liệu từ cơ sở dữ liệu...</p>
             </div>
@@ -929,6 +956,7 @@ export function AdminPortalPage() {
             </>
           )}
         </main>
+        <Footer compact />
       </div>
 
       {/* Modals */}
