@@ -5,7 +5,7 @@ async function run() {
   try {
     const forceDemo = process.argv.includes('--force');
     await ensureDatabaseAndTables();
-    await seedInitialData({ forceDemo });
+    await seedInitialData({ includeDemo: true, forceDemo });
     console.log('[seed] Done.');
   } catch (err) {
     console.error('[seed] Error:', err);

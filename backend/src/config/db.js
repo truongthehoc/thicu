@@ -136,7 +136,7 @@ export async function ensureDatabaseAndTables() {
   `);
 }
 
-export async function seedInitialData({ forceDemo = false } = {}) {
+export async function seedInitialData({ includeDemo = false, forceDemo = false } = {}) {
   const defaultUsername = process.env.ADMIN_DEFAULT_USERNAME || 'admin';
   const defaultPassword = process.env.ADMIN_DEFAULT_PASSWORD || 'admin123';
   const defaultName = process.env.ADMIN_DEFAULT_NAME || 'Quản trị viên';
@@ -154,7 +154,7 @@ export async function seedInitialData({ forceDemo = false } = {}) {
   const [existingExams] = await pool.query('SELECT COUNT(*) AS total FROM exams');
   const [existingSpecialties] = await pool.query('SELECT COUNT(*) AS total FROM specialties');
 
-  // If upgrading an existing DB that already has exams but no specialties yet, backfill specialties from exams
+  // Safe migration: if an existing DB already has exams but no specialties yet, backfill specialties from exams
   if (!forceDemo && existingSpecialties[0].total === 0 && existingExams[0].total > 0) {
     const [examRows] = await pool.query(
       'SELECT id, code, name, group_name, sort_order FROM exams ORDER BY sort_order ASC, id ASC'
@@ -181,6 +181,11 @@ export async function seedInitialData({ forceDemo = false } = {}) {
       ]);
     }
     console.log(`[seed] Backfilled ${nameToId.size} specialties from existing exams`);
+  }
+
+  // Never insert mock data automatically on server boot/deploy — only when explicitly invoked via seed script
+  if (!includeDemo && !forceDemo) {
+    return;
   }
 
   if (forceDemo || (existingSpecialties[0].total === 0 && existingExams[0].total === 0)) {
