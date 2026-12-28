@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config/env.js';
 import { ensureDatabaseAndTables, pool, seedInitialData } from '../config/db.js';
 
 async function run() {
